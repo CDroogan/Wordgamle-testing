@@ -199,10 +199,19 @@ function Home() {
     return (
         <Container className="login-section">
             <Row className="align-content-center justify-content-center text-center">
-                <Col md={6} className='bg-white px-3 py-3 text-center'>
+                <Col md={6} className='bg-white px-3 py-3 text-center' style={{ position: 'relative' }}>
                     <Row>
                         <Col>
-                            
+                            {/* Plain visual marker so this (Test) environment is never
+                                mistaken for Live - jammed into the existing blank gap
+                                above the logo without touching any surrounding spacing. */}
+                            <div
+                                className="fw-bold text-center"
+                                style={{ position: 'absolute', top: '8px', left: 0, right: 0, color: '#c0392b', letterSpacing: '2px' }}
+                            >
+                                TEST SITE
+                            </div>
+
                             {!userAuthData || isEmptyObject ? (
 
                                 <>
