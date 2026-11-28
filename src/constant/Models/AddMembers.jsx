@@ -94,67 +94,85 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
 
   const frontendBaseUrl = window.location.origin;
 
-  const handleSendInvitation = async () => {
-    const trimmedNewGamlerName = newGamlerName.trim();
-    const wantsNewGamlerInvite = allowNewGamlerInvite && trimmedNewGamlerName !== '';
+  // Split into two independent actions (each works on its own regardless
+  // of what's filled in the other section) - these used to be one combined
+  // handler fired by a single button, which meant selecting existing
+  // Gamlers AND leaving a stray Name typed in would silently send both at
+  // once from a single click.
+  const afterSendSuccess = () => {
+    if (allowNewGamlerInvite) {
+      setHasSentOnce(true);
+    } else {
+      handleFormClose();
+    }
+  };
 
-    if (selectedMembers.length === 0 && !wantsNewGamlerInvite) {
-      toast.error("Please select at least one existing Gamler, or enter a name to invite someone new.");
+  const handleSendExistingMembersInvites = async () => {
+    if (selectedMembers.length === 0) {
+      toast.error("Please select at least one existing Gamler.");
       return;
     }
 
     setLoading(true);
     try {
-      if (wantsNewGamlerInvite) {
-        const res = await Axios.post(`${baseURL}/groups/create-site-invite.php`, {
-          group_id: groupId,
-          invited_by_user_id: loggedInUserId,
-          invited_name: trimmedNewGamlerName,
-        });
+      const invitations = selectedMembers.map(member => ({
+        group_id: groupId,
+        group_name: groupName,
+        invited_user_id: member.value,
+        invited_user_name: member.label,
+        frontendBaseUrl
+      }));
 
-        if (res.data.status === 'success') {
-          // Greet by first word only ("Jay Droogan" -> "Jay") - a full
-          // name in a greeting reads like a form letter.
-          const firstWord = trimmedNewGamlerName.split(' ')[0];
-          const inviteUrl = `${frontendBaseUrl}/register?invite_token=${res.data.token}`;
-          // This link already bypasses the site's Casa password gate (see
-          // Layout.jsx's always-unlocked routes), so the note below is
-          // purely informational - for if this message gets forwarded on
-          // its own, without the link.
-          const message = `Hi ${firstWord}! ${inviterFullName} has invited you to create an account and join "${groupName}" on WordGAMLE!\n${inviteUrl}\n\n👉 Note that WordGAMLE is password protected. Anyone who logs on without an Invite from an existing Gamler will need to enter ‘Casa’ (case sensitive) to gain access.`;
-          await shareText(message);
-        } else {
-          toast.error(res.data.message || "Failed to create invite link.");
-        }
-      }
-
-      if (selectedMembers.length > 0) {
-        const invitations = selectedMembers.map(member => ({
-          group_id: groupId,
-          group_name: groupName,
-          invited_user_id: member.value,
-          invited_user_name: member.label,
-          frontendBaseUrl
-        }));
-
-        await Promise.all(invitations.map(invite =>
-          Axios.post(`${baseURL}/groups/send-invite.php`, invite)
-        ));
-      }
+      await Promise.all(invitations.map(invite =>
+        Axios.post(`${baseURL}/groups/send-invite.php`, invite)
+      ));
 
       toast.success("Invitations sent successfully!");
       setSelectedMembers([]);
-      setNewGamlerName('');
-      if (allowNewGamlerInvite) {
-        setHasSentOnce(true);
-      } else {
-        handleFormClose();
-      }
+      afterSendSuccess();
     } catch (error) {
       toast.error("Failed to send invitations.");
+    } finally {
+      setLoading(false);
     }
-    finally {
-      setLoading(false); // stop loading
+  };
+
+  const handleSendNewGamlerInvite = async () => {
+    const trimmedNewGamlerName = newGamlerName.trim();
+    if (trimmedNewGamlerName === '') {
+      toast.error("Please enter a name to invite someone new.");
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await Axios.post(`${baseURL}/groups/create-site-invite.php`, {
+        group_id: groupId,
+        invited_by_user_id: loggedInUserId,
+        invited_name: trimmedNewGamlerName,
+      });
+
+      if (res.data.status === 'success') {
+        // Greet by first word only ("Jay Droogan" -> "Jay") - a full
+        // name in a greeting reads like a form letter.
+        const firstWord = trimmedNewGamlerName.split(' ')[0];
+        const inviteUrl = `${frontendBaseUrl}/register?invite_token=${res.data.token}`;
+        // This link already bypasses the site's Casa password gate (see
+        // Layout.jsx's always-unlocked routes), so the note below is
+        // purely informational - for if this message gets forwarded on
+        // its own, without the link.
+        const message = `Hi ${firstWord}! ${inviterFullName} has invited you to create an account and join "${groupName}" on WordGAMLE!\n${inviteUrl}\n\n👉 Note that WordGAMLE is password protected. Anyone who logs on without an Invite from an existing Gamler will need to enter ‘Casa’ (case sensitive) to gain access.`;
+        await shareText(message);
+        toast.success("Invitation sent successfully!");
+        setNewGamlerName('');
+        afterSendSuccess();
+      } else {
+        toast.error(res.data.message || "Failed to create invite link.");
+      }
+    } catch (error) {
+      toast.error("Failed to send invitation.");
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -191,7 +209,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
           )}
 
           <Form.Group className="mb-3">
-            <Form.Label>Invite Group Members{allowNewGamlerInvite ? ' - Existing Gamlers' : ''}</Form.Label>
+            <Form.Label className="fw-bold" style={{ fontSize: '1.1rem' }}>Invite Group Members{allowNewGamlerInvite ? ' - Existing Gamlers' : ''}</Form.Label>
             <Select
               isMulti
               options={filteredUsers
@@ -225,9 +243,20 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
             </div>
           </Form.Group>
 
+          <Button type="button" variant="primary" className="mb-3" onClick={handleSendExistingMembersInvites} disabled={loading}>
+            {loading ? (
+              <>
+                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                Sending...
+              </>
+            ) : (
+              "Send Invitations"
+            )}
+          </Button>
+
           {allowNewGamlerInvite && (
             <Form.Group className="mb-3">
-              <Form.Label>Invite Someone to Join WordGAMLE and your Group</Form.Label>
+              <Form.Label className="fw-bold" style={{ fontSize: '1.1rem' }}>Invite Someone to Join WordGAMLE and this Group</Form.Label>
               <div className="text-muted mb-2" style={{ fontSize: '0.85rem' }}>
                 These invitations will need to be sent one at a time.
               </div>
@@ -244,16 +273,18 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
             </Form.Group>
           )}
 
-          <Button variant="primary" onClick={handleSendInvitation} disabled={loading}>
-            {loading ? (
-              <>
-                <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                Sending...
-              </>
-            ) : (
-              "Send Invitations"
-            )}
-          </Button>
+          {allowNewGamlerInvite && (
+            <Button type="button" variant="primary" onClick={handleSendNewGamlerInvite} disabled={loading}>
+              {loading ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Sending...
+                </>
+              ) : (
+                "Send Invitations"
+              )}
+            </Button>
+          )}
 
         </Form>
       </Modal.Body>
