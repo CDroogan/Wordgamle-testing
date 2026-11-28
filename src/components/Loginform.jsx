@@ -78,7 +78,7 @@ function Loginform() {
                                                         <InputGroup hasValidation>
                                                         <Form.Control
                                                             type="text"
-                                                            placeholder="Email or Username"
+                                                            placeholder="Email Address or GamleName"
                                                             required
                                                             onChange={(e) => setEmailOrUsername(e.target.value)}
                                                             value={emailOrUsername}
