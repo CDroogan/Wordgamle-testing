@@ -161,7 +161,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
         // Layout.jsx's always-unlocked routes), so the note below is
         // purely informational - for if this message gets forwarded on
         // its own, without the link.
-        const message = `Hi ${firstWord}! ${inviterFullName} has invited you to create an account and join "${groupName}" on WordGAMLE!\n${inviteUrl}\n\n👉 Note that WordGAMLE is password protected. Anyone who logs on without an Invite from an existing Gamler will need to enter ‘Casa’ (case sensitive) to gain access.`;
+        const message = `Hi ${firstWord}!\n${inviterFullName} has invited you to create a WordGAMLE account and join the group "${groupName}"!\n${inviteUrl}\n\n👉 Note that WordGAMLE is password protected: Casa\n\nAnyone who logs on without an Invitation from an existing Gamler will need to enter ‘Casa’ (case sensitive) to access WordGAMLE.`;
         await shareText(message);
         toast.success("Invitation sent successfully!");
         setNewGamlerName('');
