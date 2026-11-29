@@ -21,6 +21,9 @@ function WordleScoreByDate() {
     // they've played, and bounds how far back "Go To Date" can go so it
     // never shows "No Play" for a date before they started.
     const [firstPlayedDate, setFirstPlayedDate] = useState(null);
+    // The real answer for the displayed date, once entered by the admin -
+    // stays null (and nothing extra is shown) for any date without one.
+    const [answer, setAnswer] = useState(null);
     const containerRef = useRef(null);
 
     // Function to format the selected date in YYYY-MM-DD format for backend
@@ -65,9 +68,18 @@ function WordleScoreByDate() {
             });
     }, []);
     
+    const fetchAnswerForDate = (date) => {
+        axios.get(`${baseURL}/games/get-answer.php`, { params: { game: 'wordle', date } })
+            .then((response) => {
+                setAnswer(response.data.status === 'success' ? response.data.answer : null);
+            })
+            .catch(() => setAnswer(null));
+    };
+
     const fetchDataByDate = (date) => {
         const timeZone = moment.tz.guess(); // Automatically get the user's local time zone
-    
+        fetchAnswerForDate(date);
+
         // Make the API request to the endpoint with date and timeZone as query parameters
         axios.get(`${baseURL}/games/wordle/get-score.php`, {
             params: {
@@ -194,6 +206,11 @@ function WordleScoreByDate() {
                                                     {wordleScores.map((row, rowIndex) => (
                                                         <p className='m-1' key={rowIndex}>{row}</p>
                                                     ))}
+                                                    {answer && (
+                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.4rem', letterSpacing: '2px' }}>
+                                                            {answer}
+                                                        </p>
+                                                    )}
                                                 </>
                                             )}
                                         </div>

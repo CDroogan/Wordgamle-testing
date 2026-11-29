@@ -36,6 +36,7 @@ import AdminRoute from './auth/AdminRoute';
 import UsersList from './pages/UsersList';
 import GroupsAdminList from './pages/GroupsAdminList';
 import DailyActivity from './pages/DailyActivity';
+import AdminGameAnswers from './pages/AdminGameAnswers';
 import GamleIntro from './pages/GamleIntro';
 import FAQPage from './pages/FAQPage';
 import RulesPage from './pages/RulesPage';
@@ -72,6 +73,7 @@ function App() {
             <Route exact path="/users-list" element={<UsersList />} />
             <Route exact path="/groups-list" element={<GroupsAdminList />} />
             <Route exact path="/daily-activity" element={<DailyActivity />} />
+            <Route exact path="/admin-game-answers" element={<AdminGameAnswers />} />
           </Route>
           <Route exact path= '/groups' element={<Groups/>}/>
           <Route exact path = '/group-invites' element = {<GroupInvites/>}/>
