@@ -206,17 +206,6 @@ function WordleScoreByDate() {
                                                     {wordleScores.map((row, rowIndex) => (
                                                         <p className='m-1' key={rowIndex}>{row}</p>
                                                     ))}
-                                                    {answer && (
-                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.5rem' }}>
-                                                            {/* letter-spacing adds trailing space after the LAST
-                                                                letter too, which text-align: center then centers
-                                                                along with the visible word - shifting it left of
-                                                                true-center. The negative margin on this inline span
-                                                                cancels just that trailing space so only the real
-                                                                letters get centered. */}
-                                                            <span style={{ letterSpacing: '5px', marginRight: '-5px' }}>{answer}</span>
-                                                        </p>
-                                                    )}
                                                 </>
                                             )}
                                         </div>
@@ -228,6 +217,26 @@ function WordleScoreByDate() {
                                 <h6 className='text-center'>Gamle Score: 8</h6>
                                 <p className='text-muted text-center'>No Play</p>
                             </div>
+                        )}
+
+                        {/* Shown for every period on/after the Gamler's own Start
+                            Date - Win, Loss or No Play - once an answer has been
+                            entered for it, regardless of which of the branches
+                            above rendered. A monospace font keeps every word the
+                            same rendered width letter-for-letter (plain
+                            letter-spacing alone can't: wide letters like W/O vs
+                            narrow ones like E/N/S/T make same-length words come
+                            out different widths otherwise). */}
+                        {answer && (
+                            <p className='m-2 fw-bold text-center' style={{ color: '#330072', fontSize: '1.5rem', fontFamily: "SFMono-Regular, Menlo, Consolas, 'Courier New', monospace" }}>
+                                {/* letter-spacing adds trailing space after the LAST
+                                    letter too, which text-align: center then centers
+                                    along with the visible word - shifting it left of
+                                    true-center. The negative margin on this inline span
+                                    cancels just that trailing space so only the real
+                                    letters get centered. */}
+                                <span style={{ letterSpacing: '3px', marginRight: '-3px' }}>{answer}</span>
+                            </p>
                         )}
 
                         {firstPlayedDate && (
