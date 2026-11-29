@@ -19,6 +19,9 @@ function AdminGameAnswers() {
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const [bulkText, setBulkText] = useState('');
+  const [bulkSaving, setBulkSaving] = useState(false);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!answer.trim()) {
@@ -45,6 +48,71 @@ function AdminGameAnswers() {
       toast.error(err.response?.data?.message || 'Failed to save answer.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  // Each non-empty line: a date, then whitespace, then the answer (the
+  // last word on the line) - e.g. "2026-11-27 SHEAF" or
+  // "November 27, 2026 SHEAF". Tolerant of either so a pasted list in
+  // roughly either shape still parses.
+  const parseBulkText = (text) => {
+    const entries = [];
+    const badLines = [];
+    text.split('\n').forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return;
+      const match = trimmed.match(/^(.*\S)\s+(\S+)$/);
+      if (!match) {
+        badLines.push(trimmed);
+        return;
+      }
+      const [, dateText, answerText] = match;
+      const parsedDate = moment(dateText.replace(/,/g, ''), [
+        'YYYY-MM-DD',
+        'MMMM D YYYY',
+        'MMM D YYYY',
+        'M/D/YYYY',
+      ], true);
+      if (!parsedDate.isValid()) {
+        badLines.push(trimmed);
+        return;
+      }
+      entries.push({ date: parsedDate.format('YYYY-MM-DD'), answer: answerText.toUpperCase() });
+    });
+    return { entries, badLines };
+  };
+
+  const handleBulkSubmit = async (e) => {
+    e.preventDefault();
+    const { entries, badLines } = parseBulkText(bulkText);
+
+    if (badLines.length > 0) {
+      toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
+      return;
+    }
+    if (entries.length === 0) {
+      toast.error('Paste at least one line.');
+      return;
+    }
+
+    setBulkSaving(true);
+    try {
+      const res = await Axios.post(`${baseURL}/games/set-answers-bulk.php`, {
+        user_id: userId,
+        game,
+        entries,
+      });
+
+      if (res.data.status === 'success') {
+        toast.success(`Saved ${res.data.saved} answer(s).`);
+        setBulkText('');
+      } else {
+        toast.error(res.data.message || 'Failed to save answers.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to save answers.');
+    } finally {
+      setBulkSaving(false);
     }
   };
 
@@ -86,6 +154,28 @@ function AdminGameAnswers() {
 
             <Button type="submit" variant="primary" disabled={saving}>
               {saving ? 'Saving...' : 'Save Answer'}
+            </Button>
+          </Form>
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Bulk Import</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            For backfilling many dates at once. One per line: a date, then the answer, e.g.
+          </p>
+          <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem' }}>2026-11-27 SHEAF{"\n"}2026-11-28 WOOZY</pre>
+          <Form onSubmit={handleBulkSubmit}>
+            <Form.Group className="mb-3">
+              <Form.Control
+                as="textarea"
+                rows={8}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder="2026-11-27 SHEAF&#10;2026-11-28 WOOZY"
+              />
+            </Form.Group>
+            <Button type="submit" variant="primary" disabled={bulkSaving}>
+              {bulkSaving ? 'Saving...' : 'Import All'}
             </Button>
           </Form>
         </Col>
