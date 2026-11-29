@@ -25,6 +25,19 @@ function WordleScoreByDate() {
     // stays null (and nothing extra is shown) for any date without one.
     const [answer, setAnswer] = useState(null);
     const containerRef = useRef(null);
+    // Measures the actual result grid's rendered width so the answer below
+    // it can be stretched, letter by letter, to match it exactly - the
+    // grid is the same fixed size on every date for this game, so once
+    // measured (on any date that has one to measure), the value is kept
+    // and reused on dates with no grid of their own (a No Play day).
+    const gridRef = useRef(null);
+    const [gridWidth, setGridWidth] = useState(null);
+    useEffect(() => {
+        if (gridRef.current) {
+            const measured = gridRef.current.getBoundingClientRect().width;
+            if (measured > 0) setGridWidth(measured);
+        }
+    });
 
     // Function to format the selected date in YYYY-MM-DD format for backend
     const formatDateForBackend = (date) => moment(date).format('YYYY-MM-DD');
@@ -203,9 +216,11 @@ function WordleScoreByDate() {
                                                     <p className='m-0'><strong>{item.username}</strong></p>
                                                     <p className='m-1'>{cleanedScore}</p>
                                                     <p className='my-1'>{formatCreatedAt(item.createdat)}</p>
-                                                    {wordleScores.map((row, rowIndex) => (
-                                                        <p className='m-1' key={rowIndex}>{row}</p>
-                                                    ))}
+                                                    <div className='d-inline-block' ref={gridRef}>
+                                                        {wordleScores.map((row, rowIndex) => (
+                                                            <p className='m-1' key={rowIndex}>{row}</p>
+                                                        ))}
+                                                    </div>
                                                 </>
                                             )}
                                         </div>
@@ -222,21 +237,28 @@ function WordleScoreByDate() {
                         {/* Shown for every period on/after the Gamler's own Start
                             Date - Win, Loss or No Play - once an answer has been
                             entered for it, regardless of which of the branches
-                            above rendered. A monospace font keeps every word the
-                            same rendered width letter-for-letter (plain
-                            letter-spacing alone can't: wide letters like W/O vs
-                            narrow ones like E/N/S/T make same-length words come
-                            out different widths otherwise). */}
+                            above rendered. Stretched, letter by letter, to
+                            exactly match the result grid's own measured width
+                            (gridWidth) - a fixed letter-spacing value can't do
+                            that consistently on its own, since different
+                            letters (W/O vs E/N/S/T) have different natural
+                            widths, so two same-length words would otherwise
+                            come out different total widths. */}
                         {answer && (
-                            <p className='m-2 fw-bold text-center' style={{ color: '#330072', fontSize: '1.5rem', fontFamily: "SFMono-Regular, Menlo, Consolas, 'Courier New', monospace" }}>
-                                {/* letter-spacing adds trailing space after the LAST
-                                    letter too, which text-align: center then centers
-                                    along with the visible word - shifting it left of
-                                    true-center. The negative margin on this inline span
-                                    cancels just that trailing space so only the real
-                                    letters get centered. */}
-                                <span style={{ letterSpacing: '3px', marginRight: '-3px' }}>{answer}</span>
-                            </p>
+                            <div
+                                className='m-2 fw-bold mx-auto'
+                                style={{
+                                    color: '#330072',
+                                    fontSize: '1.5rem',
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    width: gridWidth ? `${gridWidth}px` : 'auto',
+                                }}
+                            >
+                                {answer.split('').map((letter, i) => (
+                                    <span key={i}>{letter}</span>
+                                ))}
+                            </div>
                         )}
 
                         {firstPlayedDate && (
