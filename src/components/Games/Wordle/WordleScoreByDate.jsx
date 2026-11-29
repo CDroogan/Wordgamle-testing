@@ -216,11 +216,15 @@ function WordleScoreByDate() {
                                                     <p className='m-0'><strong>{item.username}</strong></p>
                                                     <p className='m-1'>{cleanedScore}</p>
                                                     <p className='my-1'>{formatCreatedAt(item.createdat)}</p>
-                                                    <div className='d-inline-block' ref={gridRef}>
-                                                        {wordleScores.map((row, rowIndex) => (
-                                                            <p className='m-1' key={rowIndex}>{row}</p>
-                                                        ))}
-                                                    </div>
+                                                    {wordleScores.map((row, rowIndex) => (
+                                                        // getBoundingClientRect() on an element never
+                                                        // includes that element's OWN margin (only a
+                                                        // block child's would), so measuring the row
+                                                        // itself - rather than a wrapper around it -
+                                                        // gives the visible squares' true width, not
+                                                        // that plus this row's own m-1 margin.
+                                                        <p className='m-1' key={rowIndex} ref={rowIndex === 0 ? gridRef : null}>{row}</p>
+                                                    ))}
                                                 </>
                                             )}
                                         </div>
