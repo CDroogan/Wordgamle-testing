@@ -207,8 +207,14 @@ function WordleScoreByDate() {
                                                         <p className='m-1' key={rowIndex}>{row}</p>
                                                     ))}
                                                     {answer && (
-                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.5rem', letterSpacing: '5px' }}>
-                                                            {answer}
+                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.5rem' }}>
+                                                            {/* letter-spacing adds trailing space after the LAST
+                                                                letter too, which text-align: center then centers
+                                                                along with the visible word - shifting it left of
+                                                                true-center. The negative margin on this inline span
+                                                                cancels just that trailing space so only the real
+                                                                letters get centered. */}
+                                                            <span style={{ letterSpacing: '5px', marginRight: '-5px' }}>{answer}</span>
                                                         </p>
                                                     )}
                                                 </>
