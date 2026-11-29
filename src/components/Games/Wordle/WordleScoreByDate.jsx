@@ -207,7 +207,7 @@ function WordleScoreByDate() {
                                                         <p className='m-1' key={rowIndex}>{row}</p>
                                                     ))}
                                                     {answer && (
-                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.6rem', letterSpacing: '12px' }}>
+                                                        <p className='m-2 fw-bold' style={{ color: '#330072', fontSize: '1.5rem', letterSpacing: '5px' }}>
                                                             {answer}
                                                         </p>
                                                     )}
