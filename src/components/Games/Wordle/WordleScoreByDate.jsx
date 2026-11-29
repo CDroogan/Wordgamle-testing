@@ -34,7 +34,12 @@ function WordleScoreByDate() {
     const [gridWidth, setGridWidth] = useState(null);
     useEffect(() => {
         if (gridRef.current) {
-            const measured = gridRef.current.getBoundingClientRect().width;
+            // The wrapper shrinks to fit its row(s), but each row keeps its
+            // own "m-1" margin (0.25rem/4px each side = 8px) - that margin
+            // is still part of the wrapper's own measured width even though
+            // it's not part of the visible squares, so it's subtracted back
+            // out here.
+            const measured = gridRef.current.getBoundingClientRect().width - 8;
             if (measured > 0) setGridWidth(measured);
         }
     });
@@ -216,15 +221,11 @@ function WordleScoreByDate() {
                                                     <p className='m-0'><strong>{item.username}</strong></p>
                                                     <p className='m-1'>{cleanedScore}</p>
                                                     <p className='my-1'>{formatCreatedAt(item.createdat)}</p>
-                                                    {wordleScores.map((row, rowIndex) => (
-                                                        // getBoundingClientRect() on an element never
-                                                        // includes that element's OWN margin (only a
-                                                        // block child's would), so measuring the row
-                                                        // itself - rather than a wrapper around it -
-                                                        // gives the visible squares' true width, not
-                                                        // that plus this row's own m-1 margin.
-                                                        <p className='m-1' key={rowIndex} ref={rowIndex === 0 ? gridRef : null}>{row}</p>
-                                                    ))}
+                                                    <div className='d-inline-block' ref={gridRef}>
+                                                        {wordleScores.map((row, rowIndex) => (
+                                                            <p className='m-1' key={rowIndex}>{row}</p>
+                                                        ))}
+                                                    </div>
                                                 </>
                                             )}
                                         </div>
