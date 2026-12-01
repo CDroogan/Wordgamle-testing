@@ -5,10 +5,12 @@ import moment from 'moment';
 
 function UsersList() {
   const baseURL = import.meta.env.VITE_BASE_URL;
+  const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
+  const userId = USER_AUTH_DATA?.id;
   const [users, setUsers] = useState([]);
 
   useEffect(() => {
-    Axios.get(`${baseURL}/user/get-users-list.php`)
+    Axios.get(`${baseURL}/user/get-users-list.php`, { params: { user_id: userId } })
       .then(response => {
         setUsers(response.data.users || []);
       })
