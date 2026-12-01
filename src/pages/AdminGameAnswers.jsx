@@ -22,6 +22,32 @@ function AdminGameAnswers() {
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Pulls everything already backfilled on this environment (e.g. Test)
+  // into one paste-ready block, for moving to another environment (e.g.
+  // Live) via its own Bulk Import box, instead of re-finding every
+  // historical batch by hand. See export-answers.php.
+  const [exportedText, setExportedText] = useState(null);
+  const [exporting, setExporting] = useState(false);
+
+  const handleExportAnswers = async () => {
+    setExporting(true);
+    try {
+      const res = await Axios.get(`${baseURL}/games/export-answers.php`, {
+        params: { user_id: userId, game },
+      });
+      if (res.data.status === 'success') {
+        setExportedText(res.data.text);
+        toast.success(`Exported ${res.data.count} answer(s).`);
+      } else {
+        toast.error(res.data.message || 'Export failed.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Export failed.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   // Directly corrects a specific date's score content (not its date) -
   // for a row whose date is already right but whose content is wrong or
   // missing entirely. See correct-score.php. Any real account can be
@@ -344,6 +370,38 @@ function AdminGameAnswers() {
               {bulkSaving ? 'Saving...' : 'Import All'}
             </Button>
           </Form>
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Export for Another Site</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            Pulls every answer already saved here into one block, formatted exactly like Bulk Import expects - copy it and paste it into another site's (e.g. Live's) own Bulk Import box.
+          </p>
+          <Button variant="outline-primary" onClick={handleExportAnswers} disabled={exporting}>
+            {exporting ? 'Exporting...' : 'Export All Answers'}
+          </Button>
+
+          {exportedText !== null && (
+            <div className="mt-3">
+              <p className="mb-2">{exportedText ? 'Copy this whole block and paste it into Bulk Import on the other site:' : 'Nothing saved yet for this game.'}</p>
+              {exportedText && (
+                <>
+                  <Form.Control as="textarea" rows={10} readOnly value={exportedText} className="mb-2" />
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    onClick={() => {
+                      navigator.clipboard.writeText(exportedText)
+                        .then(() => toast.success('Copied.'))
+                        .catch(() => toast.error('Could not copy - select the text above manually.'));
+                    }}
+                  >
+                    Copy to Clipboard
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
 
           <hr className="my-4" />
 
