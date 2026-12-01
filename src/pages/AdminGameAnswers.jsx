@@ -22,6 +22,30 @@ function AdminGameAnswers() {
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Read-only check for wordle_scores rows that share a useremail/date -
+  // see find-duplicate-scores.php. This never deletes anything by itself;
+  // it's just a way to see the actual scope before any cleanup.
+  const [duplicates, setDuplicates] = useState(null);
+  const [checkingDuplicates, setCheckingDuplicates] = useState(false);
+
+  const handleCheckDuplicates = async () => {
+    setCheckingDuplicates(true);
+    try {
+      const res = await Axios.get(`${baseURL}/games/wordle/find-duplicate-scores.php`, {
+        params: { user_id: userId },
+      });
+      if (res.data.status === 'success') {
+        setDuplicates(res.data.duplicateGroups);
+      } else {
+        toast.error(res.data.message || 'Failed to check for duplicates.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to check for duplicates.');
+    } finally {
+      setCheckingDuplicates(false);
+    }
+  };
+
   // What's actually saved right now for the selected game/date - re-checked
   // whenever either changes, and right after a save, so there's always a
   // standing answer to "did that go through" beyond the toast, which is
@@ -213,6 +237,48 @@ function AdminGameAnswers() {
               {bulkSaving ? 'Saving...' : 'Import All'}
             </Button>
           </Form>
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Duplicate Wordle Score Check</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            Looks for any Gamler/date that has more than one row in wordle_scores. Read-only - doesn't change or delete anything.
+          </p>
+          <Button variant="secondary" onClick={handleCheckDuplicates} disabled={checkingDuplicates}>
+            {checkingDuplicates ? 'Checking...' : 'Check for Duplicate Wordle Scores'}
+          </Button>
+
+          {duplicates !== null && (
+            duplicates.length === 0 ? (
+              <p className="mt-3 mb-0">No duplicates found.</p>
+            ) : (
+              <div className="mt-3">
+                <p className="mb-2">{duplicates.length} Gamler/date combination(s) with more than one row:</p>
+                <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                  <table className="table table-sm table-bordered">
+                    <thead>
+                      <tr>
+                        <th>Email</th>
+                        <th>Date</th>
+                        <th># Rows</th>
+                        <th>Row IDs</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {duplicates.map((group, i) => (
+                        <tr key={i}>
+                          <td>{group.useremail}</td>
+                          <td>{group.date}</td>
+                          <td>{group.rowCount}</td>
+                          <td>{group.ids}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          )}
         </Col>
       </Row>
     </Container>
