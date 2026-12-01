@@ -254,24 +254,38 @@ function AdminGameAnswers() {
             ) : (
               <div className="mt-3">
                 <p className="mb-2">{duplicates.length} Gamler/date combination(s) with more than one row:</p>
-                <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
                   <table className="table table-sm table-bordered">
                     <thead>
                       <tr>
                         <th>Email</th>
                         <th>Date</th>
-                        <th># Rows</th>
-                        <th>Row IDs</th>
+                        <th>Row ID</th>
+                        <th>Score Line</th>
+                        <th>Gamle Score</th>
+                        <th>Win?</th>
+                        <th>game_played</th>
+                        <th>createdat</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {duplicates.map((group, i) => (
-                        <tr key={i}>
-                          <td>{group.useremail}</td>
-                          <td>{group.date}</td>
-                          <td>{group.rowCount}</td>
-                          <td>{group.ids}</td>
-                        </tr>
+                      {duplicates.map((group) => (
+                        group.rows.map((row, rowIdx) => (
+                          <tr key={row.id}>
+                            {rowIdx === 0 && (
+                              <>
+                                <td rowSpan={group.rows.length}>{group.useremail}</td>
+                                <td rowSpan={group.rows.length}>{group.date}</td>
+                              </>
+                            )}
+                            <td>{row.id}</td>
+                            <td>{row.scoreLine}</td>
+                            <td>{row.gamlescore}</td>
+                            <td>{row.iswin}</td>
+                            <td>{row.gamePlayed ?? '(null)'}</td>
+                            <td>{row.createdat}</td>
+                          </tr>
+                        ))
                       ))}
                     </tbody>
                   </table>
