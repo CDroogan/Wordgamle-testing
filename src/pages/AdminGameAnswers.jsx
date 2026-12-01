@@ -24,19 +24,29 @@ function AdminGameAnswers() {
 
   // Directly corrects a specific date's score content (not its date) -
   // for a row whose date is already right but whose content is wrong or
-  // missing entirely. See correct-score.php.
-  const ALLOWED_CORRECTION_EMAILS = [
-    'cassandra.droogan@pysis.com',
-    'cassandradroogan@gmail.com',
-    'courtney.droogan@gmail.com',
-    'droogan14@gmail.com',
-    'leiaginger@hotmail.com',
-    'tinaflynn@optonline.net',
-  ];
-  const [correctEmail, setCorrectEmail] = useState(ALLOWED_CORRECTION_EMAILS[0]);
+  // missing entirely. See correct-score.php. Any real account can be
+  // corrected (see list-correctable-accounts.php for why this list isn't
+  // hard-coded the way repair-misdated-scores.php's is).
+  const [accounts, setAccounts] = useState([]);
+  const [correctEmail, setCorrectEmail] = useState('');
   const [correctDate, setCorrectDate] = useState(new Date());
   const [pastedScore, setPastedScore] = useState('');
   const [correcting, setCorrecting] = useState(false);
+
+  useEffect(() => {
+    Axios.get(`${baseURL}/games/wordle/list-correctable-accounts.php`, { params: { user_id: userId } })
+      .then((res) => {
+        if (res.data.status === 'success') {
+          setAccounts(res.data.accounts);
+          if (res.data.accounts.length > 0) {
+            setCorrectEmail(res.data.accounts[0].email);
+          }
+        }
+      })
+      .catch(() => {
+        // Account dropdown just stays empty - the rest of the page still works.
+      });
+  }, []);
 
   const handleCorrectScore = async (e) => {
     e.preventDefault();
@@ -345,8 +355,8 @@ function AdminGameAnswers() {
             <Form.Group className="mb-3">
               <Form.Label>Account</Form.Label>
               <Form.Select value={correctEmail} onChange={(e) => setCorrectEmail(e.target.value)}>
-                {ALLOWED_CORRECTION_EMAILS.map((email) => (
-                  <option key={email} value={email}>{email}</option>
+                {accounts.map((acct) => (
+                  <option key={acct.email} value={acct.email}>{acct.email} ({acct.username})</option>
                 ))}
               </Form.Select>
             </Form.Group>
@@ -369,7 +379,7 @@ function AdminGameAnswers() {
                 rows={6}
                 value={pastedScore}
                 onChange={(e) => setPastedScore(e.target.value)}
-                placeholder={'Wordle 1,195 4/6\n\n⬜🟨🟩⬜⬜\n⬜🟨⬜⬜🟨\n🟩🟩⬜🟩⬜\n🟩🟩🟩🟩🟩'}
+                placeholder={'Paste the full result copied from the NYT app here - the "Wordle N X/6" line, then the colored grid.'}
               />
             </Form.Group>
             <Button type="submit" variant="warning" disabled={correcting}>
