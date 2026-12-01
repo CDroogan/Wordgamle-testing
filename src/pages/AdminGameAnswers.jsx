@@ -22,6 +22,49 @@ function AdminGameAnswers() {
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Directly corrects a specific date's score content (not its date) -
+  // for a row whose date is already right but whose content is wrong or
+  // missing entirely. See correct-score.php.
+  const ALLOWED_CORRECTION_EMAILS = [
+    'cassandra.droogan@pysis.com',
+    'cassandradroogan@gmail.com',
+    'courtney.droogan@gmail.com',
+    'droogan14@gmail.com',
+    'leiaginger@hotmail.com',
+    'tinaflynn@optonline.net',
+  ];
+  const [correctEmail, setCorrectEmail] = useState(ALLOWED_CORRECTION_EMAILS[0]);
+  const [correctDate, setCorrectDate] = useState(new Date());
+  const [pastedScore, setPastedScore] = useState('');
+  const [correcting, setCorrecting] = useState(false);
+
+  const handleCorrectScore = async (e) => {
+    e.preventDefault();
+    if (!pastedScore.trim()) {
+      toast.error('Paste the real NYT share text first.');
+      return;
+    }
+    setCorrecting(true);
+    try {
+      const res = await Axios.post(`${baseURL}/games/wordle/correct-score.php`, {
+        user_id: userId,
+        useremail: correctEmail,
+        date: moment(correctDate).format('YYYY-MM-DD'),
+        pastedScore: pastedScore.trim(),
+      });
+      if (res.data.status === 'success') {
+        toast.success(`${res.data.action === 'inserted' ? 'Added' : 'Updated'} Wordle #${res.data.gameNumber}.`);
+        setPastedScore('');
+      } else {
+        toast.error(res.data.message || 'Correction failed.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Correction failed.');
+    } finally {
+      setCorrecting(false);
+    }
+  };
+
   // Read-only check for wordle_scores rows whose own embedded game number
   // doesn't match the date they're actually stored under - catches
   // mis-dated rows even when nothing else collides with them on that
@@ -289,6 +332,48 @@ function AdminGameAnswers() {
             </Form.Group>
             <Button type="submit" variant="primary" disabled={bulkSaving}>
               {bulkSaving ? 'Saving...' : 'Import All'}
+            </Button>
+          </Form>
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Correct Score Content</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            For a date that's already correct but whose score is wrong (altered during early testing) or missing entirely. Paste the real NYT share text - it's checked against the date before saving, and either replaces the existing row's content or adds a new one if none exists. Only the accounts below can be corrected.
+          </p>
+          <Form onSubmit={handleCorrectScore}>
+            <Form.Group className="mb-3">
+              <Form.Label>Account</Form.Label>
+              <Form.Select value={correctEmail} onChange={(e) => setCorrectEmail(e.target.value)}>
+                {ALLOWED_CORRECTION_EMAILS.map((email) => (
+                  <option key={email} value={email}>{email}</option>
+                ))}
+              </Form.Select>
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>Date</Form.Label>
+              <div>
+                <DatePicker
+                  selected={correctDate}
+                  onChange={setCorrectDate}
+                  maxDate={new Date()}
+                  dateFormat="MMMM d, yyyy"
+                  className="form-control"
+                />
+              </div>
+            </Form.Group>
+            <Form.Group className="mb-3">
+              <Form.Label>Pasted NYT Result</Form.Label>
+              <Form.Control
+                as="textarea"
+                rows={6}
+                value={pastedScore}
+                onChange={(e) => setPastedScore(e.target.value)}
+                placeholder={'Wordle 1,195 4/6\n\n⬜🟨🟩⬜⬜\n⬜🟨⬜⬜🟨\n🟩🟩⬜🟩⬜\n🟩🟩🟩🟩🟩'}
+              />
+            </Form.Group>
+            <Button type="submit" variant="warning" disabled={correcting}>
+              {correcting ? 'Saving...' : 'Correct This Date'}
             </Button>
           </Form>
 
