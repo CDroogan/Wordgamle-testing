@@ -22,6 +22,32 @@ function AdminGameAnswers() {
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // Read-only check for wordle_scores rows whose own embedded game number
+  // doesn't match the date they're actually stored under - catches
+  // mis-dated rows even when nothing else collides with them on that
+  // date (see find-misdated-scores.php for why that's not the same thing
+  // as the duplicate check below).
+  const [misdated, setMisdated] = useState(null);
+  const [checkingMisdated, setCheckingMisdated] = useState(false);
+
+  const handleCheckMisdated = async () => {
+    setCheckingMisdated(true);
+    try {
+      const res = await Axios.get(`${baseURL}/games/wordle/find-misdated-scores.php`, {
+        params: { user_id: userId },
+      });
+      if (res.data.status === 'success') {
+        setMisdated(res.data.misdatedRows);
+      } else {
+        toast.error(res.data.message || 'Failed to check for mis-dated scores.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to check for mis-dated scores.');
+    } finally {
+      setCheckingMisdated(false);
+    }
+  };
+
   // Read-only check for wordle_scores rows that share a useremail/date -
   // see find-duplicate-scores.php. This never deletes anything by itself;
   // it's just a way to see the actual scope before any cleanup.
@@ -286,6 +312,56 @@ function AdminGameAnswers() {
                             <td>{row.createdat}</td>
                           </tr>
                         ))
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )
+          )}
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Mis-dated Wordle Score Check</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            Checks every row's own game number against the date it's stored under, so it catches a mis-filed row even when nothing else collides with it on that date. Read-only - doesn't change or delete anything.
+          </p>
+          <Button variant="secondary" onClick={handleCheckMisdated} disabled={checkingMisdated}>
+            {checkingMisdated ? 'Checking...' : 'Check for Mis-dated Wordle Scores'}
+          </Button>
+
+          {misdated !== null && (
+            misdated.length === 0 ? (
+              <p className="mt-3 mb-0">No mis-dated rows found.</p>
+            ) : (
+              <div className="mt-3">
+                <p className="mb-2">{misdated.length} mis-dated row(s):</p>
+                <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
+                  <table className="table table-sm table-bordered">
+                    <thead>
+                      <tr>
+                        <th>Email</th>
+                        <th>Row ID</th>
+                        <th>Game #</th>
+                        <th>Stored Date</th>
+                        <th>True Date</th>
+                        <th>Already something at True Date?</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {misdated.map((row) => (
+                        <tr key={row.id}>
+                          <td>{row.useremail}</td>
+                          <td>{row.id}</td>
+                          <td>{row.gameNumber}</td>
+                          <td>{row.storedDate}</td>
+                          <td>{row.trueDate}</td>
+                          <td>
+                            {row.conflictAtTrueDate
+                              ? `Yes - row ${row.conflictAtTrueDate.id}: ${row.conflictAtTrueDate.wordlescore}`
+                              : 'No - clear to move'}
+                          </td>
+                        </tr>
                       ))}
                     </tbody>
                   </table>
