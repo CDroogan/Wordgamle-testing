@@ -244,8 +244,13 @@ function WordleScoreByDate() {
                             </button>
                         </div>
 
+                        {/* Keyed by position in the array, not item.createdat - if two
+                            rows for the same date ever share that exact value (a real
+                            duplicate submission), React treats them as the same list
+                            item and its reconciliation for this list can get stuck on
+                            later date changes, not just mis-render the duplicate itself. */}
                         {statsChart.length > 0 ? (
-                            statsChart.map(item => {
+                            statsChart.map((item, itemIndex) => {
                                 const gamleScore = item.gamlescore;
                                 const cleanedScore = item.wordlescore.replace(/[🟩🟨⬜⬛]/g, "");
                                 const lettersAndNumbersRemoved = item.wordlescore.replace(/[a-zA-Z0-9,/\\]/g, "");
@@ -254,7 +259,7 @@ function WordleScoreByDate() {
                                 const gamePlayed = item.gamePlayed;
 
                                 return (
-                                    <li key={item.createdat}>
+                                    <li key={itemIndex}>
                                         <div className='text-center'>
                                             <h6 className='text-center pt-3'>Gamle Score: {gamleScore}</h6>
                                             {gamePlayed === 'no' ? (
