@@ -15,7 +15,7 @@ function AdminGameAnswers() {
   const userId = USER_AUTH_DATA?.id;
 
   const [game, setGame] = useState('wordle');
-  const [date, setDate] = useState(new Date(new Date().setDate(new Date().getDate() - 1)));
+  const [date, setDate] = useState(new Date());
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -135,7 +135,7 @@ function AdminGameAnswers() {
                 <DatePicker
                   selected={date}
                   onChange={setDate}
-                  maxDate={new Date(new Date().setDate(new Date().getDate() - 1))}
+                  maxDate={new Date()}
                   dateFormat="MMMM d, yyyy"
                   className="form-control"
                 />

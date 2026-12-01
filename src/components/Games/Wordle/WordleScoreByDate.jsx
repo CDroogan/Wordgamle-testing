@@ -30,8 +30,25 @@ function WordleScoreByDate() {
     // grid is the same fixed size on every date for this game, so once
     // measured (on any date that has one to measure), the value is kept
     // and reused on dates with no grid of their own (a No Play day).
+    //
+    // Plain component state alone isn't enough: it resets to null on every
+    // fresh mount, which happens on every login - switching between
+    // accounts in the same browser (not a separate device, just logging
+    // into a different Gamler) hits this constantly, since each account's
+    // very first date viewed is whatever it lands on, win or not. Seeding
+    // from (and saving to) localStorage means only the FIRST result grid
+    // ever measured on a given browser needs to exist - every account
+    // after that, even on first load, starts with the right value already.
+    const GRID_WIDTH_STORAGE_KEY = 'wordleGridWidthPx';
     const gridRef = useRef(null);
-    const [gridWidth, setGridWidth] = useState(null);
+    const [gridWidth, setGridWidth] = useState(() => {
+        try {
+            const stored = Number(localStorage.getItem(GRID_WIDTH_STORAGE_KEY));
+            return stored > 0 ? stored : null;
+        } catch {
+            return null;
+        }
+    });
     useEffect(() => {
         if (gridRef.current) {
             // The wrapper shrinks to fit its row(s), but each row keeps its
@@ -40,7 +57,15 @@ function WordleScoreByDate() {
             // it's not part of the visible squares, so it's subtracted back
             // out here.
             const measured = gridRef.current.getBoundingClientRect().width - 8;
-            if (measured > 0) setGridWidth(measured);
+            if (measured > 0) {
+                setGridWidth(measured);
+                try {
+                    localStorage.setItem(GRID_WIDTH_STORAGE_KEY, String(measured));
+                } catch {
+                    // Private window, blocked storage, etc. - fine, it just
+                    // won't persist past this page view.
+                }
+            }
         }
     });
 
