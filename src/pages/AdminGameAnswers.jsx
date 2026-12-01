@@ -30,6 +30,34 @@ function AdminGameAnswers() {
   const [misdated, setMisdated] = useState(null);
   const [checkingMisdated, setCheckingMisdated] = useState(false);
 
+  // Actually applies the fix - see repair-misdated-scores.php. Only ever
+  // touches the hard-coded allowlist of real accounts on the backend,
+  // regardless of what's sent here.
+  const [repairResult, setRepairResult] = useState(null);
+  const [repairing, setRepairing] = useState(false);
+
+  const handleApplyRepair = async () => {
+    if (!window.confirm('This will move or delete rows in wordle_scores for the reviewed accounts. Continue?')) {
+      return;
+    }
+    setRepairing(true);
+    try {
+      const res = await Axios.post(`${baseURL}/games/wordle/repair-misdated-scores.php`, {
+        user_id: userId,
+      });
+      if (res.data.status === 'success') {
+        setRepairResult(res.data);
+        toast.success(`Done - moved ${res.data.moved.length}, deleted ${res.data.deleted.length}.`);
+      } else {
+        toast.error(res.data.message || 'Repair failed.');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Repair failed.');
+    } finally {
+      setRepairing(false);
+    }
+  };
+
   const handleCheckMisdated = async () => {
     setCheckingMisdated(true);
     try {
@@ -387,6 +415,60 @@ function AdminGameAnswers() {
                 </div>
               </div>
             )
+          )}
+
+          <hr className="my-4" />
+
+          <h4 className="mb-3">Apply Wordle Date Repair</h4>
+          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+            Applies the reviewed fix: moves a mis-dated row to its true date if that date is empty, or deletes it if the true date already has the identical game number recorded. Only ever touches cassandra.droogan@pysis.com, cassandradroogan@gmail.com, courtney.droogan@gmail.com, droogan14@gmail.com, leiaginger@hotmail.com and tinaflynn@optonline.net - hard-coded on the backend, nothing else can be affected. This writes to the database.
+          </p>
+          <Button variant="danger" onClick={handleApplyRepair} disabled={repairing}>
+            {repairing ? 'Applying...' : 'Apply Wordle Date Repair'}
+          </Button>
+
+          {repairResult && (
+            <div className="mt-3">
+              <p className="mb-2">Ran {repairResult.passes} pass(es). Moved {repairResult.moved.length}, deleted {repairResult.deleted.length}.</p>
+              {repairResult.remainingUnresolved.length > 0 && (
+                <p className="text-danger mb-2">
+                  {repairResult.remainingUnresolved.length} row(s) still unresolved after all passes - these need a closer look, not another click.
+                </p>
+              )}
+              <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
+                <table className="table table-sm table-bordered">
+                  <thead>
+                    <tr><th>Action</th><th>Email</th><th>Game #</th><th>Detail</th></tr>
+                  </thead>
+                  <tbody>
+                    {repairResult.moved.map((m, i) => (
+                      <tr key={`m${i}`}>
+                        <td>Moved</td>
+                        <td>{m.useremail}</td>
+                        <td>{m.game}</td>
+                        <td>{m.from} → {m.to}</td>
+                      </tr>
+                    ))}
+                    {repairResult.deleted.map((d, i) => (
+                      <tr key={`d${i}`}>
+                        <td>Deleted</td>
+                        <td>{d.useremail}</td>
+                        <td>{d.game}</td>
+                        <td>id {d.id} (was {d.storedDate}) - kept row {d.keptRowId}</td>
+                      </tr>
+                    ))}
+                    {repairResult.remainingUnresolved.map((u, i) => (
+                      <tr key={`u${i}`} className="table-danger">
+                        <td>Unresolved</td>
+                        <td>{u.useremail}</td>
+                        <td>{u.game}</td>
+                        <td>stored {u.storedDate}, true {u.trueDate}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
         </Col>
       </Row>
