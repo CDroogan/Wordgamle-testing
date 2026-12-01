@@ -336,6 +336,25 @@ function AdminGameAnswers() {
             ) : (
               <div className="mt-3">
                 <p className="mb-2">{misdated.length} mis-dated row(s):</p>
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  className="mb-2"
+                  onClick={() => {
+                    const lines = misdated.map((row) =>
+                      `${row.useremail} | id ${row.id} | game ${row.gameNumber} | stored ${row.storedDate} | true ${row.trueDate} | ${
+                        row.conflictAtTrueDate
+                          ? `conflict: row ${row.conflictAtTrueDate.id} (${row.conflictAtTrueDate.wordlescore})`
+                          : 'clear to move'
+                      }`
+                    );
+                    navigator.clipboard.writeText(lines.join('\n'))
+                      .then(() => toast.success('Copied - paste it into the chat.'))
+                      .catch(() => toast.error('Could not copy - try selecting the table text manually.'));
+                  }}
+                >
+                  Copy All as Text
+                </Button>
                 <div style={{ maxHeight: '500px', overflowY: 'auto' }}>
                   <table className="table table-sm table-bordered">
                     <thead>
