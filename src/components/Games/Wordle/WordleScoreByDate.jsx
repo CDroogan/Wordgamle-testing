@@ -250,14 +250,30 @@ function WordleScoreByDate() {
                             widths, so two same-length words would otherwise
                             come out different total widths. */}
                         {answer && (
+                            // Without a measured gridWidth yet (this session's
+                            // first date happened to be one with no grid to
+                            // measure, e.g. a No Play day), a block-level flex
+                            // container at width: auto fills the ENTIRE page
+                            // width, not just its content - space-between then
+                            // scattered the letters out to the page's edges.
+                            // inline-flex with a plain gap shrinks to its own
+                            // content instead, so the fallback is merely "not
+                            // grid-width-matched yet" rather than broken; it's
+                            // replaced by the precise stretched version the
+                            // moment any grid in this session gets measured.
                             <div
                                 className='m-2 fw-bold mx-auto'
-                                style={{
+                                style={gridWidth ? {
                                     color: '#330072',
                                     fontSize: '1.5rem',
                                     display: 'flex',
                                     justifyContent: 'space-between',
-                                    width: gridWidth ? `${gridWidth}px` : 'auto',
+                                    width: `${gridWidth}px`,
+                                } : {
+                                    color: '#330072',
+                                    fontSize: '1.5rem',
+                                    display: 'inline-flex',
+                                    gap: '8px',
                                 }}
                             >
                                 {answer.split('').map((letter, i) => (
