@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Axios from 'axios';
 import { Container, Row, Col, Form, Button } from 'react-bootstrap';
 import DatePicker from 'react-datepicker';
@@ -22,6 +22,31 @@ function AdminGameAnswers() {
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
+  // What's actually saved right now for the selected game/date - re-checked
+  // whenever either changes, and right after a save, so there's always a
+  // standing answer to "did that go through" beyond the toast, which is
+  // easy to miss or to have already faded by the time you look back.
+  const [savedAnswer, setSavedAnswer] = useState(null);
+  const [checkingSaved, setCheckingSaved] = useState(false);
+
+  const checkSavedAnswer = async (gameArg, dateArg) => {
+    setCheckingSaved(true);
+    try {
+      const res = await Axios.get(`${baseURL}/games/get-answer.php`, {
+        params: { game: gameArg, date: moment(dateArg).format('YYYY-MM-DD') },
+      });
+      setSavedAnswer(res.data.status === 'success' ? res.data.answer : null);
+    } catch (err) {
+      setSavedAnswer(null);
+    } finally {
+      setCheckingSaved(false);
+    }
+  };
+
+  useEffect(() => {
+    checkSavedAnswer(game, date);
+  }, [game, date]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!answer.trim()) {
@@ -29,18 +54,20 @@ function AdminGameAnswers() {
       return;
     }
 
+    const trimmedAnswer = answer.trim();
     setSaving(true);
     try {
       const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
         user_id: userId,
         game,
         date: moment(date).format('YYYY-MM-DD'),
-        answer: answer.trim(),
+        answer: trimmedAnswer,
       });
 
       if (res.data.status === 'success') {
         toast.success('Answer saved.');
         setAnswer('');
+        setSavedAnswer(trimmedAnswer);
       } else {
         toast.error(res.data.message || 'Failed to save answer.');
       }
@@ -141,6 +168,14 @@ function AdminGameAnswers() {
                 />
               </div>
             </Form.Group>
+
+            <p className="text-muted mb-3" style={{ fontSize: '0.9rem' }}>
+              {checkingSaved
+                ? 'Checking for a saved answer...'
+                : savedAnswer
+                  ? `Currently saved for ${moment(date).format('MMMM D, YYYY')}: ${savedAnswer}`
+                  : `No answer saved yet for ${moment(date).format('MMMM D, YYYY')}.`}
+            </p>
 
             <Form.Group className="mb-3">
               <Form.Label>Answer</Form.Label>

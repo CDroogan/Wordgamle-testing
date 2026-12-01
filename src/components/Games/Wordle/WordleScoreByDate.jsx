@@ -25,20 +25,30 @@ function WordleScoreByDate() {
     // stays null (and nothing extra is shown) for any date without one.
     const [answer, setAnswer] = useState(null);
     const containerRef = useRef(null);
-    // Measures the actual result grid's rendered width so the answer below
-    // it can be stretched, letter by letter, to match it exactly - the
-    // grid is the same fixed size on every date for this game, so once
-    // measured (on any date that has one to measure), the value is kept
-    // and reused on dates with no grid of their own (a No Play day).
+    // Measures a result grid's rendered width so the answer below it can
+    // be stretched, letter by letter, to match it exactly - the grid is
+    // the same fixed size on every date for this game, so one measurement
+    // is good for all of them. There's no CSS sizing to read this from
+    // directly (the squares are just default-font emoji text, whose
+    // rendered width varies by device/OS/font), so it has to be measured
+    // from something actually on the page.
     //
-    // Plain component state alone isn't enough: it resets to null on every
-    // fresh mount, which happens on every login - switching between
-    // accounts in the same browser (not a separate device, just logging
-    // into a different Gamler) hits this constantly, since each account's
-    // very first date viewed is whatever it lands on, win or not. Seeding
-    // from (and saving to) localStorage means only the FIRST result grid
-    // ever measured on a given browser needs to exist - every account
-    // after that, even on first load, starts with the right value already.
+    // That "something" is a dedicated hidden reference row (below), not
+    // the real grid for whatever date happens to be showing - a real grid
+    // is only there on a Win/Loss date, and if the very first date a
+    // browser ever lands on is a No Play day (nothing unusual - most days
+    // are), there'd be nothing to measure and the answer would fall back
+    // to an unmatched style, with no guarantee it's ever fixed later. The
+    // hidden row is always present, so a correct measurement happens on
+    // every single load.
+    //
+    // Plain component state alone isn't enough even with that: it resets
+    // to null on every fresh mount, which happens on every login -
+    // switching between accounts in the same browser (not a separate
+    // device, just logging into a different Gamler) hits this constantly.
+    // Seeding from (and saving to) localStorage means the value only
+    // needs to be measured once per browser - every account after that,
+    // even on first load, starts with the right value already.
     const GRID_WIDTH_STORAGE_KEY = 'wordleGridWidthPx';
     const gridRef = useRef(null);
     const [gridWidth, setGridWidth] = useState(() => {
@@ -211,6 +221,14 @@ function WordleScoreByDate() {
                     minDate={firstPlayedDate}
                 />
             </div>
+            {/* Purely for measurement (see gridWidth above) - never visible,
+                never affects layout, but always present so there's always
+                something correctly-sized to measure. */}
+            <div aria-hidden='true' style={{ position: 'absolute', visibility: 'hidden', height: 0, overflow: 'hidden', pointerEvents: 'none' }}>
+                <div className='d-inline-block' ref={gridRef}>
+                    <p className='m-1'>⬜⬜⬜⬜⬜</p>
+                </div>
+            </div>
             <ul className='score-by-date p-2' ref={containerRef}>
                 {dataFetched && (
                     <>
@@ -246,7 +264,7 @@ function WordleScoreByDate() {
                                                     <p className='m-0'><strong>{item.username}</strong></p>
                                                     <p className='m-1'>{cleanedScore}</p>
                                                     <p className='my-1'>{formatCreatedAt(item.createdat)}</p>
-                                                    <div className='d-inline-block' ref={gridRef}>
+                                                    <div className='d-inline-block'>
                                                         {wordleScores.map((row, rowIndex) => (
                                                             <p className='m-1' key={rowIndex}>{row}</p>
                                                         ))}
