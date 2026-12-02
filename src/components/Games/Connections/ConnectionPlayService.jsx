@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import ConnectionsModal from './Modals/ConnectionsScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { getConnectionsGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { getConnectionsGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 
 function ConnectionPlayService({ updateStatsChart, groupId, gameName }) {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -173,8 +173,8 @@ const onSubmit = async (event) => {
       // show up as today's result rather than the day it was actually for.
       const todaysGameNumber = getConnectionsGameNumber(localDate);
       const isGracePeriodResult = isDailyGraceActive(localDate) &&
-          !score.includes(`Puzzle #${todaysGameNumber}`) &&
-          score.includes(`Puzzle #${todaysGameNumber - 1}`);
+          !textHasGameNumber(score, todaysGameNumber, 'Puzzle #') &&
+          textHasGameNumber(score, todaysGameNumber - 1, 'Puzzle #');
       const finalCreatedAt = isGracePeriodResult
           ? formatLocalDateTime(getPreviousDailyPeriodEnd(localDate))
           : adjustedCreatedAt;

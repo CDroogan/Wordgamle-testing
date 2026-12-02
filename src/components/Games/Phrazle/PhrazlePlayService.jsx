@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import PhrazlesModal from './Modals/PhrazleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { getPhrazlePeriod, isPhrazleGraceActive, getPreviousPhrazlePeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { getPhrazlePeriod, isPhrazleGraceActive, getPreviousPhrazlePeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 
 function PhrazlePlayService({ updateStatsChart}) {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -126,8 +126,8 @@ const onSubmit = async (event) => {
   // up as this period's result rather than the period it was actually for.
   const todaysGameNumber = getPhrazlePeriod(localDate).number;
   const isGracePeriodResult = isPhrazleGraceActive(localDate) &&
-      !score.includes(String(todaysGameNumber)) &&
-      score.includes(String(todaysGameNumber - 1));
+      !textHasGameNumber(score, todaysGameNumber) &&
+      textHasGameNumber(score, todaysGameNumber - 1);
   const finalCreatedAt = isGracePeriodResult
       ? formatLocalDateTime(getPreviousPhrazlePeriodEnd(localDate))
       : adjustedCreatedAt;

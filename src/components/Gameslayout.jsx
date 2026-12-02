@@ -7,7 +7,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Games/Wordle/Modals/LoginModal';
 import WordleModal from './Games/Wordle/Modals/WordleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../utils/pendingPaste';
-import { getWordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../utils/gracePeriod';
+import { getWordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../utils/gracePeriod';
 
 function GamesLayout() {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -186,8 +186,8 @@ function GamesLayout() {
     // up as today's result rather than the day it was actually for.
     const todaysGameNumber = getWordleGameNumber(localDate);
     const isGracePeriodResult = isDailyGraceActive(localDate) &&
-        !score.includes(todaysGameNumber.toLocaleString()) &&
-        score.includes((todaysGameNumber - 1).toLocaleString());
+        !textHasGameNumber(score, todaysGameNumber) &&
+        textHasGameNumber(score, todaysGameNumber - 1);
     const finalCreatedAt = isGracePeriodResult
         ? formatLocalDateTime(getPreviousDailyPeriodEnd(localDate))
         : adjustedCreatedAt;

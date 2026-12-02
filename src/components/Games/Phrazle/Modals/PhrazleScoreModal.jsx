@@ -2,7 +2,7 @@ import React, { useState, useEffect,  useRef } from 'react';
 import { Modal, Button, Form, FloatingLabel } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import { DateTime, Duration } from 'luxon';
-import { isPhrazleGraceActive } from '../../../../utils/gracePeriod';
+import { isPhrazleGraceActive, textHasGameNumber } from '../../../../utils/gracePeriod';
 
 const PhrazleScoreModal = ({ showForm, handleFormClose, onSubmit, score, setScore, loginUsername}) => {
   const [isPasted, setIsPasted] = useState(false);
@@ -67,13 +67,13 @@ useEffect(() => {
     const handlePaste = (event) => {
       const pastedData = event.clipboardData.getData('Text').trim();
       const phrazleTextExists = pastedData.includes('Phrazle');
-      const todaysNumberExists = pastedData.includes(gameNumber.toString());
+      const todaysNumberExists = textHasGameNumber(pastedData, gameNumber);
       // For up to 3 hours after this period's reset, also accept the
       // immediately preceding period's result - it still gets filed under
       // that period's date correctly (see PhrazlePlayService.jsx's
       // onSubmit), this just lets it in the door.
       const previousNumberExists = isPhrazleGraceActive() &&
-          pastedData.includes((gameNumber - 1).toString());
+          textHasGameNumber(pastedData, gameNumber - 1);
 
       if (!phrazleTextExists) {
         toast.error('This is not a Phrazle game!', { position: 'top-center' });

@@ -11,6 +11,21 @@
 
 export const GRACE_PERIOD_MS = 3 * 60 * 60 * 1000; // 3 hours
 
+// A pasted share's game number is sometimes written with a thousands
+// comma ("1,991") and sometimes without ("1991" - e.g. manually retyped,
+// or a source site that doesn't comma-format at all), so this strips
+// commas from both sides before comparing rather than assuming one
+// specific format. This is what let Wordle's own game #1,000 get wrongly
+// rejected: the comparison text used to be built with gameNumber's own
+// toLocaleString() with no fixed locale, which formats the comma
+// according to the PLAYER'S OWN device locale rather than NYT's fixed
+// US-style text, so any mismatch there (not just a missing comma, any
+// different grouping) failed a perfectly real, correct paste.
+export function textHasGameNumber(text, number, prefix = '') {
+  const normalizedText = (text || '').replace(/,/g, '');
+  return normalizedText.includes(`${prefix}${number}`);
+}
+
 function daysSinceEpoch(epochYear, epochMonth, epochDay, now) {
   const epochDateOnly = new Date(epochYear, epochMonth, epochDay);
   const nowDateOnly = new Date(now.getFullYear(), now.getMonth(), now.getDate());

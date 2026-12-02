@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import OctordleModal from './Modals/OctordleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { getOctordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { getOctordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 
 function OctordlePlayService({ updateStatsChart }) {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -111,8 +111,8 @@ function OctordlePlayService({ updateStatsChart }) {
     // up as today's result rather than the day it was actually for.
     const todaysGameNumber = getOctordleGameNumber(localDate);
     const isGracePeriodResult = isDailyGraceActive(localDate) &&
-        !score.includes(String(todaysGameNumber)) &&
-        score.includes(String(todaysGameNumber - 1));
+        !textHasGameNumber(score, todaysGameNumber) &&
+        textHasGameNumber(score, todaysGameNumber - 1);
     const finalCreatedAt = isGracePeriodResult
         ? formatLocalDateTime(getPreviousDailyPeriodEnd(localDate))
         : adjustedCreatedAt;

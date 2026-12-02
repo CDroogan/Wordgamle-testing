@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, FloatingLabel } from 'react-bootstrap';
 import { toast } from 'react-toastify';
-import { isDailyGraceActive, getConnectionsGameNumber } from '../../../../utils/gracePeriod';
+import { isDailyGraceActive, getConnectionsGameNumber, textHasGameNumber } from '../../../../utils/gracePeriod';
 
 const ConnectionsScoreModal = ({ showForm, handleFormClose, onSubmit, score, setScore, loginUsername }) => {
 
@@ -42,12 +42,12 @@ const ConnectionsScoreModal = ({ showForm, handleFormClose, onSubmit, score, set
   const handlePaste = (event) => {
       const pastedData = event.clipboardData.getData('Text');
       const connectionsTextExists = pastedData.includes('Connections');
-      const todaysNumberExists = pastedData.includes(`Puzzle #${gameNumber}`);
+      const todaysNumberExists = textHasGameNumber(pastedData, gameNumber, 'Puzzle #');
       // For up to 3 hours after today's reset, also accept yesterday's
       // result - it still gets filed under yesterday's date correctly
       // (see ConnectionPlayService.jsx's onSubmit), this just lets it in.
       const previousNumberExists = isDailyGraceActive() &&
-          pastedData.includes(`Puzzle #${gameNumber - 1}`);
+          textHasGameNumber(pastedData, gameNumber - 1, 'Puzzle #');
       if (!connectionsTextExists) {
         toast.error('This is not a Connections game!', { position: 'top-center' });
       } else if (!todaysNumberExists && !previousNumberExists) {

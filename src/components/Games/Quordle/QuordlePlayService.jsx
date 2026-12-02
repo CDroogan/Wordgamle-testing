@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import QuordleModal from './Modals/QuordleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { getQuordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { getQuordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 
 function QuordlePlayService({ updateStatsChart }) {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -177,8 +177,8 @@ const determineAttempts = (score) => {
     // up as today's result rather than the day it was actually for.
     const todaysGameNumber = getQuordleGameNumber(localDate);
     const isGracePeriodResult = isDailyGraceActive(localDate) &&
-        !score.includes(String(todaysGameNumber)) &&
-        score.includes(String(todaysGameNumber - 1));
+        !textHasGameNumber(score, todaysGameNumber) &&
+        textHasGameNumber(score, todaysGameNumber - 1);
     const finalCreatedAt = isGracePeriodResult
         ? formatLocalDateTime(getPreviousDailyPeriodEnd(localDate))
         : adjustedCreatedAt;

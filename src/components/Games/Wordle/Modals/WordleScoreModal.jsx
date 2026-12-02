@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, FloatingLabel } from 'react-bootstrap';
 import { toast } from 'react-toastify';
-import { isDailyGraceActive, getWordleGameNumber } from '../../../../utils/gracePeriod';
+import { isDailyGraceActive, getWordleGameNumber, textHasGameNumber } from '../../../../utils/gracePeriod';
 
 const WordleScoreModal = ({ showForm, handleFormClose, onSubmit, score, setScore, loginUsername }) => {
 
@@ -51,12 +51,12 @@ useEffect(() => {
   const handlePaste = (event) => {
     const pastedData = event.clipboardData.getData('Text');
     const wordleTextExists = pastedData.includes('Wordle');
-    const todaysNumberExists = pastedData.includes(gameNumber.toLocaleString());
+    const todaysNumberExists = textHasGameNumber(pastedData, gameNumber);
     // For up to 3 hours after today's reset, also accept yesterday's
     // result - it still gets filed under yesterday's date correctly (see
     // WordlePlayService.jsx's onSubmit), this just lets it in the door.
     const previousNumberExists = isDailyGraceActive() &&
-        pastedData.includes((gameNumber - 1).toLocaleString());
+        textHasGameNumber(pastedData, gameNumber - 1);
 
     if (!wordleTextExists) {
       toast.error('This is not a Wordle game!', { position: 'top-center' });

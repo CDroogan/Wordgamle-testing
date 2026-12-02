@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Button, Form, FloatingLabel } from 'react-bootstrap';
 import { toast } from 'react-toastify';
-import { isDailyGraceActive, getQuordleGameNumber } from '../../../../utils/gracePeriod';
+import { isDailyGraceActive, getQuordleGameNumber, textHasGameNumber } from '../../../../utils/gracePeriod';
 
 const QuordleScoreModal = ({ showForm, handleFormClose, onSubmit, score, setScore, loginUsername }) => {
 
@@ -51,12 +51,12 @@ useEffect(() => {
   const handlePaste = (event) => {
     const pastedData = event.clipboardData.getData('Text');
     const quordleTextExists = pastedData.includes('Quordle');
-    const todaysNumberExists = pastedData.includes(String(gameNumber));
+    const todaysNumberExists = textHasGameNumber(pastedData, gameNumber);
     // For up to 3 hours after today's reset, also accept yesterday's
     // result - it still gets filed under yesterday's date correctly (see
     // QuordlePlayService.jsx's onSubmit), this just lets it in the door.
     const previousNumberExists = isDailyGraceActive() &&
-        pastedData.includes(String(gameNumber - 1));
+        textHasGameNumber(pastedData, gameNumber - 1);
 
     if (!quordleTextExists) {
       toast.error('This is not a Quordle game score!', { position: 'top-center' });
