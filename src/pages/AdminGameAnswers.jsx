@@ -8,6 +8,31 @@ import moment from 'moment-timezone';
 import { getConnectionsGameNumber } from '../utils/gracePeriod';
 
 const MULTILINE_ANSWER_GAMES = ['connections'];
+const CONNECTIONS_COLORS = ['Yellow', 'Green', 'Blue', 'Purple'];
+
+// The real text copied from a source site has no emoji square at all -
+// just e.g. "Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one
+// per color (see connectionsAnswerFormat.js's parser for the same
+// pattern, used again here just to split a pasted block into its 4
+// categories/word-lists for the editable fields below, without the
+// Title Case/emoji-mapping that parser also does for display - these
+// fields keep whatever's actually typed or pasted in, as-is, for review
+// before saving).
+function parsePastedConnectionsIntoFields(raw) {
+  const lines = (raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const byColor = {};
+  for (const line of lines) {
+    const cleanedLine = line.replace(/^[^A-Za-z]+/, '');
+    const m = cleanedLine.match(/^(Yellow|Green|Blue|Purple)\s+Group:\s*(.+?):\s*(.+)$/i);
+    if (!m) continue;
+    const [, colorName, category, words] = m;
+    const matchedColor = CONNECTIONS_COLORS.find((c) => c.toLowerCase() === colorName.toLowerCase());
+    if (matchedColor) {
+      byColor[matchedColor] = { category: category.trim(), words: words.trim() };
+    }
+  }
+  return byColor;
+}
 
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
 // each day's real answer by hand once that game period is over. Starting
@@ -21,6 +46,31 @@ function AdminGameAnswers() {
   const [date, setDate] = useState(new Date());
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Connections' single-entry fields: typed directly, one Category +
+  // Words pair per fixed color. The paste box below is purely a
+  // convenience that fills these in from a source site's text - what
+  // actually gets saved is always built from these fields, never the raw
+  // paste itself, so there's nothing hidden about what's being stored.
+  const emptyConnectionsFields = () => Object.fromEntries(CONNECTIONS_COLORS.map((c) => [c, { category: '', words: '' }]));
+  const [connectionsFields, setConnectionsFields] = useState(emptyConnectionsFields);
+  const [connectionsPasteHelper, setConnectionsPasteHelper] = useState('');
+
+  const handleFillFromPaste = () => {
+    const byColor = parsePastedConnectionsIntoFields(connectionsPasteHelper);
+    if (Object.keys(byColor).length === 0) {
+      toast.error("Couldn't find any recognizable color lines in that paste.");
+      return;
+    }
+    setConnectionsFields((prev) => {
+      const next = { ...prev };
+      CONNECTIONS_COLORS.forEach((color) => {
+        if (byColor[color]) next[color] = byColor[color];
+      });
+      return next;
+    });
+    toast.success('Filled in - review each field below, then Save.');
+  };
 
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
@@ -207,27 +257,50 @@ function AdminGameAnswers() {
     checkSavedAnswer(game, date);
   }, [game, date]);
 
+  // Builds the one string that's actually stored, from the 4 structured
+  // Category/Words fields - always this shape regardless of whether each
+  // field was typed by hand or filled in from a paste, so there's only
+  // ever one format the display parser needs to understand.
+  const buildConnectionsAnswerText = () => {
+    return CONNECTIONS_COLORS
+      .map((color) => `${color} Group: ${connectionsFields[color].category.trim()}: ${connectionsFields[color].words.trim()}`)
+      .join('\n');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!answer.trim()) {
+
+    const isMultiline = MULTILINE_ANSWER_GAMES.includes(game);
+    if (isMultiline) {
+      const incomplete = CONNECTIONS_COLORS.some((c) => !connectionsFields[c].category.trim() || !connectionsFields[c].words.trim());
+      if (incomplete) {
+        toast.error('Please fill in the category and words for all 4 colors.');
+        return;
+      }
+    } else if (!answer.trim()) {
       toast.error('Please enter the answer.');
       return;
     }
 
-    const trimmedAnswer = answer.trim();
+    const answerToSave = isMultiline ? buildConnectionsAnswerText() : answer.trim();
     setSaving(true);
     try {
       const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
         user_id: userId,
         game,
         date: moment(date).format('YYYY-MM-DD'),
-        answer: trimmedAnswer,
+        answer: answerToSave,
       });
 
       if (res.data.status === 'success') {
         toast.success('Answer saved.');
-        setAnswer('');
-        setSavedAnswer(trimmedAnswer);
+        if (isMultiline) {
+          setConnectionsFields(emptyConnectionsFields());
+          setConnectionsPasteHelper('');
+        } else {
+          setAnswer('');
+        }
+        setSavedAnswer(answerToSave);
       } else {
         toast.error(res.data.message || 'Failed to save answer.');
       }
@@ -404,25 +477,55 @@ function AdminGameAnswers() {
                   : `No answer saved yet for ${moment(date).format('MMMM D, YYYY')}.`}
             </p>
 
-            <Form.Group className="mb-3">
-              <Form.Label>Answer</Form.Label>
-              {MULTILINE_ANSWER_GAMES.includes(game) ? (
-                <Form.Control
-                  as="textarea"
-                  rows={6}
-                  value={answer}
-                  onChange={(e) => setAnswer(e.target.value)}
-                  placeholder={'Paste exactly as copied from the source - one line per color, e.g.\n🟨 Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND\n🟩 Green Group: ...'}
-                />
-              ) : (
+            {MULTILINE_ANSWER_GAMES.includes(game) ? (
+              <>
+                <Form.Group className="mb-3">
+                  <Form.Label>Paste From Source (optional - just to fill in the fields below)</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={5}
+                    value={connectionsPasteHelper}
+                    onChange={(e) => setConnectionsPasteHelper(e.target.value)}
+                    placeholder={'Paste exactly as copied from the source site, e.g.\nYellow Group: SELL: HAWK, MOVE, PEDDLE, VEND\nGreen Group: ...'}
+                  />
+                  <Button variant="outline-secondary" size="sm" className="mt-2" onClick={handleFillFromPaste}>
+                    Fill In Fields Below From Paste
+                  </Button>
+                </Form.Group>
+
+                <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                  This is what actually gets saved - type directly, or review/edit what the paste above filled in.
+                </p>
+                {CONNECTIONS_COLORS.map((color) => (
+                  <Form.Group className="mb-3" key={color}>
+                    <Form.Label className="fw-bold">{color}</Form.Label>
+                    <Form.Control
+                      type="text"
+                      className="mb-2"
+                      value={connectionsFields[color].category}
+                      onChange={(e) => setConnectionsFields((prev) => ({ ...prev, [color]: { ...prev[color], category: e.target.value } }))}
+                      placeholder="Category, e.g. TOUCH LIGHTLY"
+                    />
+                    <Form.Control
+                      type="text"
+                      value={connectionsFields[color].words}
+                      onChange={(e) => setConnectionsFields((prev) => ({ ...prev, [color]: { ...prev[color], words: e.target.value } }))}
+                      placeholder="Words, comma-separated, e.g. BRUSH, GRAZE, KISS, SKIM"
+                    />
+                  </Form.Group>
+                ))}
+              </>
+            ) : (
+              <Form.Group className="mb-3">
+                <Form.Label>Answer</Form.Label>
                 <Form.Control
                   type="text"
                   value={answer}
                   onChange={(e) => setAnswer(e.target.value.toUpperCase())}
                   placeholder="e.g. PROVE"
                 />
-              )}
-            </Form.Group>
+              </Form.Group>
+            )}
 
             <Button type="submit" variant="primary" disabled={saving}>
               {saving ? 'Saving...' : 'Save Answer'}
