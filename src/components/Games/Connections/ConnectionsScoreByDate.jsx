@@ -231,7 +231,7 @@ function ConnectionsScoreByDate() {
                         but only once this period's 3-hour grace window has fully
                         closed for a No Play (canRevealAnswer above). */}
                     {answerGroups && canRevealAnswer && (
-                        <div className='mx-auto my-3 text-start' style={{ maxWidth: '420px' }}>
+                        <div className='mx-auto my-3 text-start' style={{ maxWidth: '420px', color: '#330072' }}>
                             {answerGroups.map((group, i) => (
                                 <p className='mb-1' key={i}>
                                     {group.square} <strong>{group.category}:</strong> {group.words.join(', ')}
