@@ -1,10 +1,20 @@
 // Connections' real answer is 4 categories (one per difficulty color),
 // each with 4 words - not a single word like Wordle's. The admin stores
-// the answer exactly as pasted from the source site (e.g. "🟨 Yellow
-// Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one line per color),
-// and this parses + reformats it at display time: drops the "{Color}
-// Group:" text (the square itself already carries the color), bolds the
-// category name, and converts the ALL-CAPS word list to Title Case.
+// the answer exactly as pasted from the source site - which, as actually
+// copied in a browser, is plain text with NO emoji square at all, just
+// e.g. "Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one line
+// per color (a square character only ever shows up if it's typed in by
+// hand or reconstructed by this app itself). This parses + reformats it
+// at display time: maps the color NAME to its square (dropping the
+// redundant "Group:" text), bolds the category name, and converts the
+// ALL-CAPS word list to Title Case.
+
+const COLOR_SQUARES = {
+    yellow: '🟨',
+    green: '🟩',
+    blue: '🟦',
+    purple: '🟪',
+};
 
 function titleCaseWord(word) {
     if (!word) return word;
@@ -24,12 +34,15 @@ export function parseConnectionsAnswer(raw) {
     const groups = [];
 
     for (const line of lines) {
-        // e.g. "🟨 Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" - the
-        // leading emoji is the actual color square, "{ColorName} Group:"
-        // is redundant with it and dropped, then category, then words.
-        const m = line.match(/^(\S+)\s+\w+\s+Group:\s*(.+?):\s*(.+)$/i);
+        // Strip any leading non-letter decoration (e.g. an emoji square,
+        // if one happens to be present) - what actually identifies the
+        // color is the color NAME word itself, since the real pasted
+        // text never has an emoji at all.
+        const cleanedLine = line.replace(/^[^A-Za-z]+/, '');
+        const m = cleanedLine.match(/^(Yellow|Green|Blue|Purple)\s+Group:\s*(.+?):\s*(.+)$/i);
         if (!m) continue;
-        const [, square, category, wordsRaw] = m;
+        const [, colorName, category, wordsRaw] = m;
+        const square = COLOR_SQUARES[colorName.toLowerCase()];
         const words = wordsRaw.split(',').map((w) => titleCasePhrase(w.trim()));
         groups.push({ square, category: category.trim(), words });
     }
