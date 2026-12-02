@@ -393,8 +393,8 @@ function AdminGameAnswers() {
         return;
       }
     } else if (isDualPeriod) {
-      if (!phrazleFields.AM.trim() || !phrazleFields.PM.trim()) {
-        toast.error('Please fill in both the AM and PM phrases.');
+      if (!phrazleFields.AM.trim() && !phrazleFields.PM.trim()) {
+        toast.error('Please fill in at least one of the AM/PM phrases.');
         return;
       }
       const pastedLine = phrazlePasteHelper.trim();
@@ -413,8 +413,14 @@ function AdminGameAnswers() {
     setSaving(true);
     try {
       if (isDualPeriod) {
+        // Only the periods actually filled in get sent - saving a blank
+        // string for the other would either be rejected outright or, if
+        // it were ever accepted, would wipe out whatever was already
+        // saved there. Leaving a field empty means "don't touch this
+        // period," not "clear it."
+        const periodsToSave = PHRAZLE_PERIODS.filter((p) => phrazleFields[p].trim());
         const results = await Promise.all(
-          PHRAZLE_PERIODS.map((p) => Axios.post(`${baseURL}/games/set-answer.php`, {
+          periodsToSave.map((p) => Axios.post(`${baseURL}/games/set-answer.php`, {
             user_id: userId,
             game: `${game}-${p.toLowerCase()}`,
             date: selectedDateStr,
@@ -423,13 +429,16 @@ function AdminGameAnswers() {
         );
         const allOk = results.every((r) => r.data.status === 'success');
         if (allOk) {
-          toast.success('AM and PM answers saved.');
+          toast.success(`${periodsToSave.join(' and ')} answer${periodsToSave.length > 1 ? 's' : ''} saved.`);
           setPhrazleFields({ AM: '', PM: '' });
           setPhrazlePasteHelper('');
-          setSavedAnswer(PHRAZLE_PERIODS.map((p, i) => `${p}: ${results[i].data.status === 'success' ? phrazleFields[p].trim() : '(failed)'}`).join('\n'));
+          // Re-check from the server rather than guessing at the combined
+          // state client-side - the untouched period (if any) may already
+          // have its own previously-saved value this save never touched.
+          checkSavedAnswer(game, date);
         } else {
-          const failedAt = PHRAZLE_PERIODS.find((p, i) => results[i].data.status !== 'success');
-          toast.error(`Failed to save the ${failedAt} answer: ${results[PHRAZLE_PERIODS.indexOf(failedAt)].data.message || 'unknown error'}`);
+          const failedIndex = results.findIndex((r) => r.data.status !== 'success');
+          toast.error(`Failed to save the ${periodsToSave[failedIndex]} answer: ${results[failedIndex].data.message || 'unknown error'}`);
         }
       } else {
         const answerToSave = isMultiline ? buildConnectionsAnswerText() : answer.trim();
