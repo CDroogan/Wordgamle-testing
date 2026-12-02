@@ -5,6 +5,9 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { toast } from 'react-toastify';
 import moment from 'moment-timezone';
+import { getConnectionsGameNumber } from '../utils/gracePeriod';
+
+const MULTILINE_ANSWER_GAMES = ['connections'];
 
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
 // each day's real answer by hand once that game period is over. Starting
@@ -266,9 +269,75 @@ function AdminGameAnswers() {
     return { entries, badLines };
   };
 
+  // Connections' answer is multiple lines (one per color), not one word
+  // per date line, so each date needs its own header line to say where
+  // its block starts and ends. Two header shapes are recognized:
+  //  - "November 27, 2026, #1265" (as copied from the source site) - the
+  //    puzzle number is cross-checked against the date via the same
+  //    epoch math the rest of the app uses, so a mismatched date/number
+  //    pairing is caught rather than silently saved.
+  //  - a bare "2026-11-27" on its own line (what Export for Another Site
+  //    produces) - already-trusted data, so no re-validation needed.
+  const parseBulkConnectionsText = (text) => {
+    const entries = [];
+    const badLines = [];
+    let currentDate = null;
+    let currentLines = [];
+
+    const flush = () => {
+      if (currentDate && currentLines.length > 0) {
+        entries.push({ date: currentDate, answer: currentLines.join('\n') });
+      }
+      currentLines = [];
+    };
+
+    text.split('\n').forEach((rawLine) => {
+      const line = rawLine.trim();
+      if (!line) return;
+
+      const isoMatch = line.match(/^(\d{4}-\d{2}-\d{2})$/);
+      const labeledMatch = line.match(/^(.+?),\s*#(\d+)\s*$/);
+
+      if (isoMatch) {
+        flush();
+        currentDate = isoMatch[1];
+        return;
+      }
+      if (labeledMatch) {
+        flush();
+        const [, dateText, numberText] = labeledMatch;
+        const parsedDate = moment(dateText.trim(), ['MMMM D, YYYY', 'MMM D, YYYY', 'YYYY-MM-DD', 'M/D/YYYY'], true);
+        if (!parsedDate.isValid()) {
+          badLines.push(line);
+          currentDate = null;
+          return;
+        }
+        const expectedNumber = getConnectionsGameNumber(parsedDate.toDate());
+        if (String(expectedNumber) !== numberText) {
+          badLines.push(`${line} (expected #${expectedNumber} for that date)`);
+          currentDate = null;
+          return;
+        }
+        currentDate = parsedDate.format('YYYY-MM-DD');
+        return;
+      }
+
+      if (currentDate) {
+        currentLines.push(line);
+      } else {
+        badLines.push(line);
+      }
+    });
+    flush();
+
+    return { entries, badLines };
+  };
+
   const handleBulkSubmit = async (e) => {
     e.preventDefault();
-    const { entries, badLines } = parseBulkText(bulkText);
+    const { entries, badLines } = MULTILINE_ANSWER_GAMES.includes(game)
+      ? parseBulkConnectionsText(bulkText)
+      : parseBulkText(bulkText);
 
     if (badLines.length > 0) {
       toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
@@ -310,6 +379,7 @@ function AdminGameAnswers() {
               <Form.Label>Game</Form.Label>
               <Form.Select value={game} onChange={(e) => setGame(e.target.value)}>
                 <option value="wordle">Wordle</option>
+                <option value="connections">Connections</option>
               </Form.Select>
             </Form.Group>
 
@@ -326,22 +396,32 @@ function AdminGameAnswers() {
               </div>
             </Form.Group>
 
-            <p className="text-muted mb-3" style={{ fontSize: '0.9rem' }}>
+            <p className="text-muted mb-3" style={{ fontSize: '0.9rem', whiteSpace: 'pre-line' }}>
               {checkingSaved
                 ? 'Checking for a saved answer...'
                 : savedAnswer
-                  ? `Currently saved for ${moment(date).format('MMMM D, YYYY')}: ${savedAnswer}`
+                  ? `Currently saved for ${moment(date).format('MMMM D, YYYY')}:\n${savedAnswer}`
                   : `No answer saved yet for ${moment(date).format('MMMM D, YYYY')}.`}
             </p>
 
             <Form.Group className="mb-3">
               <Form.Label>Answer</Form.Label>
-              <Form.Control
-                type="text"
-                value={answer}
-                onChange={(e) => setAnswer(e.target.value.toUpperCase())}
-                placeholder="e.g. PROVE"
-              />
+              {MULTILINE_ANSWER_GAMES.includes(game) ? (
+                <Form.Control
+                  as="textarea"
+                  rows={6}
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value)}
+                  placeholder={'Paste exactly as copied from the source - one line per color, e.g.\n🟨 Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND\n🟩 Green Group: ...'}
+                />
+              ) : (
+                <Form.Control
+                  type="text"
+                  value={answer}
+                  onChange={(e) => setAnswer(e.target.value.toUpperCase())}
+                  placeholder="e.g. PROVE"
+                />
+              )}
             </Form.Group>
 
             <Button type="submit" variant="primary" disabled={saving}>
@@ -352,10 +432,23 @@ function AdminGameAnswers() {
           <hr className="my-4" />
 
           <h4 className="mb-3">Bulk Import</h4>
-          <p className="text-muted" style={{ fontSize: '0.9rem' }}>
-            For backfilling many dates at once. One per line: a date, then the answer, e.g.
-          </p>
-          <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem' }}>2026-11-27 SHEAF{"\n"}2026-11-28 WOOZY</pre>
+          {MULTILINE_ANSWER_GAMES.includes(game) ? (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+                For backfilling many dates at once. Paste directly from the source site - a date header line (either "Month D, YYYY, #N" or a bare "YYYY-MM-DD"), then that day's 4 color lines, repeated per date:
+              </p>
+              <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
+                {'November 27, 2026, #1265\n🟨 Yellow Group: TOUCH LIGHTLY: BRUSH, GRAZE, KISS, SKIM\n🟩 Green Group: FEMALE ANIMALS: LEOPARDESS, PEAHEN, QUEEN, VIXEN\n🟦 Blue Group: ENDING IN PARTS OF THE FOOT: CAMISOLE, MISTLETOE, MONARCH, PINWHEEL\n🟪 Purple Group: ASSOCIATED WITH THE COLOR PURPLE: ALICE WALKER, FLOWERY LANGUAGE, PRINCE, ROYALTY'}
+              </pre>
+            </>
+          ) : (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+                For backfilling many dates at once. One per line: a date, then the answer, e.g.
+              </p>
+              <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem' }}>2026-11-27 SHEAF{"\n"}2026-11-28 WOOZY</pre>
+            </>
+          )}
           <Form onSubmit={handleBulkSubmit}>
             <Form.Group className="mb-3">
               <Form.Control
@@ -363,7 +456,9 @@ function AdminGameAnswers() {
                 rows={8}
                 value={bulkText}
                 onChange={(e) => setBulkText(e.target.value)}
-                placeholder="2026-11-27 SHEAF&#10;2026-11-28 WOOZY"
+                placeholder={MULTILINE_ANSWER_GAMES.includes(game)
+                  ? 'November 27, 2026, #1265\n🟨 Yellow Group: ...'
+                  : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
               />
             </Form.Group>
             <Button type="submit" variant="primary" disabled={bulkSaving}>
