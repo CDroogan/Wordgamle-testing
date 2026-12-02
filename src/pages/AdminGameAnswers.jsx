@@ -5,7 +5,7 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { toast } from 'react-toastify';
 import moment from 'moment-timezone';
-import { getConnectionsGameNumber, getQuordleGameNumber } from '../utils/gracePeriod';
+import { getConnectionsGameNumber, getQuordleGameNumber, getOctordleGameNumber } from '../utils/gracePeriod';
 
 const MULTILINE_ANSWER_GAMES = ['connections'];
 const CONNECTIONS_COLORS = ['Yellow', 'Green', 'Blue', 'Purple'];
@@ -23,6 +23,11 @@ const PHRAZLE_PERIODS = ['AM', 'PM'];
 // their position in the 2x2 grid, matching the display order.
 const WORD_GRID_ANSWER_GAMES = ['quordle'];
 const QUORDLE_POSITIONS = ['Top Left', 'Top Right', 'Bottom Left', 'Bottom Right'];
+// Octordle's answer is the same shape as Quordle's (one comma-separated
+// string, one word per board) just twice as many boards - 8 words
+// instead of 4, displayed as 4 rows of 2 instead of 2 rows of 2.
+const EIGHT_WORD_ANSWER_GAMES = ['octordle'];
+const OCTORDLE_POSITIONS = ['Row 1 Left', 'Row 1 Right', 'Row 2 Left', 'Row 2 Right', 'Row 3 Left', 'Row 3 Right', 'Row 4 Left', 'Row 4 Right'];
 
 // The real text copied from a source site has no emoji square at all -
 // just e.g. "Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one
@@ -141,6 +146,62 @@ function parseBulkQuordleText(text) {
   return { entries, badLines };
 }
 
+// One line per calendar date, e.g.
+// "Octordle 1771 - 30/11/2026 - MOUTH, DINER, FLUME, FOLIO, FLYER, EAGLE,
+// THORN, GUARD" (as copied from ggrecon.com's archive list - a leading
+// "* " bullet, if the copy includes one, is stripped first). Its puzzle
+// number uses the same Jan 24, 2022 epoch as Quordle and was confirmed to
+// match this app's own Octordle numbering exactly, so it's cross-checked
+// the same way. Note the source's date is DD/MM/YYYY, not MM/DD/YYYY.
+// Also accepts the plain "YYYY-MM-DD word1, ..., word8" single line
+// Export produces (already-trusted, no number to check).
+function parseOctordleAnswerLine(line) {
+  const exportMatch = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);
+  if (exportMatch) {
+    const words = exportMatch[2].split(',').map((w) => w.trim()).filter(Boolean);
+    if (words.length !== 8) return null;
+    return { date: exportMatch[1], words: words.map((w) => w.toUpperCase()), number: null };
+  }
+
+  const cleaned = line.replace(/^[•\-*]\s*/, '').trim();
+  const m = cleaned.match(/^Octordle\s+(\d+)\s*-\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*-\s*(.+)$/i);
+  if (!m) return null;
+  const [, numberText, dateText, wordsText] = m;
+  const parsedDate = moment(dateText, 'DD/MM/YYYY', true);
+  if (!parsedDate.isValid()) return null;
+  const words = wordsText.split(',').map((w) => w.trim()).filter(Boolean);
+  if (words.length !== 8) return null;
+  return { date: parsedDate.format('YYYY-MM-DD'), words: words.map((w) => w.toUpperCase()), number: parseInt(numberText, 10) };
+}
+
+function octordleNumberMismatch(parsed) {
+  if (parsed.number === null) return null;
+  const expectedNumber = getOctordleGameNumber(moment(parsed.date, 'YYYY-MM-DD').toDate());
+  if (expectedNumber === parsed.number) return null;
+  return `expected #${expectedNumber} for that date, not #${parsed.number}`;
+}
+
+function parseBulkOctordleText(text) {
+  const entries = [];
+  const badLines = [];
+  (text || '').split('\n').forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) return;
+    const parsed = parseOctordleAnswerLine(line);
+    if (!parsed) {
+      badLines.push(line);
+      return;
+    }
+    const mismatch = octordleNumberMismatch(parsed);
+    if (mismatch) {
+      badLines.push(`${line} (${mismatch})`);
+      return;
+    }
+    entries.push({ date: parsed.date, words: parsed.words });
+  });
+  return { entries, badLines };
+}
+
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
 // each day's real answer by hand once that game period is over. Starting
 // with Wordle; the Game dropdown is ready for more games later.
@@ -229,6 +290,32 @@ function AdminGameAnswers() {
       return;
     }
     setQuordleFields(Object.fromEntries(QUORDLE_POSITIONS.map((p, i) => [p, parsed.words[i]])));
+    toast.success('Filled in - review each field below, then Save.');
+  };
+
+  // Octordle's single-entry fields: one word per board position, 8 total
+  // (same paste-is-just-a-convenience principle as the others above).
+  const emptyOctordleFields = () => Object.fromEntries(OCTORDLE_POSITIONS.map((p) => [p, '']));
+  const [octordleFields, setOctordleFields] = useState(emptyOctordleFields);
+  const [octordlePasteHelper, setOctordlePasteHelper] = useState('');
+
+  const handleFillOctordleFromPaste = () => {
+    const parsed = parseOctordleAnswerLine(octordlePasteHelper.trim());
+    if (!parsed) {
+      toast.error('Couldn\'t read that line - expected "Octordle N - DD/MM/YYYY - WORD1, WORD2, ..., WORD8".');
+      return;
+    }
+    const mismatch = octordleNumberMismatch(parsed);
+    if (mismatch) {
+      toast.error(`That line looks off: ${mismatch}. Double check it before filling in.`);
+      return;
+    }
+    const selectedDateStr = moment(date).format('YYYY-MM-DD');
+    if (parsed.date !== selectedDateStr) {
+      toast.error(`This paste is for ${moment(parsed.date).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
+      return;
+    }
+    setOctordleFields(Object.fromEntries(OCTORDLE_POSITIONS.map((p, i) => [p, parsed.words[i]])));
     toast.success('Filled in - review each field below, then Save.');
   };
 
@@ -472,12 +559,18 @@ function AdminGameAnswers() {
     return QUORDLE_POSITIONS.map((p) => quordleFields[p].trim().toUpperCase()).join(', ');
   };
 
+  // Same shape as Quordle's, just 8 positions instead of 4.
+  const buildOctordleAnswerText = () => {
+    return OCTORDLE_POSITIONS.map((p) => octordleFields[p].trim().toUpperCase()).join(', ');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const isMultiline = MULTILINE_ANSWER_GAMES.includes(game);
     const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
     const isWordGrid = WORD_GRID_ANSWER_GAMES.includes(game);
+    const isEightWord = EIGHT_WORD_ANSWER_GAMES.includes(game);
     const selectedDateStr = moment(date).format('YYYY-MM-DD');
 
     if (isMultiline) {
@@ -523,6 +616,20 @@ function AdminGameAnswers() {
           return;
         }
       }
+    } else if (isEightWord) {
+      const incomplete = OCTORDLE_POSITIONS.some((p) => !octordleFields[p].trim());
+      if (incomplete) {
+        toast.error('Please fill in all 8 words.');
+        return;
+      }
+      const pastedLine = octordlePasteHelper.trim();
+      if (pastedLine) {
+        const parsed = parseOctordleAnswerLine(pastedLine);
+        if (parsed && parsed.date !== selectedDateStr) {
+          toast.error(`The pasted text above is for ${moment(parsed.date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
+          return;
+        }
+      }
     } else if (!answer.trim()) {
       toast.error('Please enter the answer.');
       return;
@@ -559,7 +666,7 @@ function AdminGameAnswers() {
           toast.error(`Failed to save the ${periodsToSave[failedIndex]} answer: ${results[failedIndex].data.message || 'unknown error'}`);
         }
       } else {
-        const answerToSave = isMultiline ? buildConnectionsAnswerText() : isWordGrid ? buildQuordleAnswerText() : answer.trim();
+        const answerToSave = isMultiline ? buildConnectionsAnswerText() : isWordGrid ? buildQuordleAnswerText() : isEightWord ? buildOctordleAnswerText() : answer.trim();
         const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
           user_id: userId,
           game,
@@ -575,6 +682,9 @@ function AdminGameAnswers() {
           } else if (isWordGrid) {
             setQuordleFields(emptyQuordleFields());
             setQuordlePasteHelper('');
+          } else if (isEightWord) {
+            setOctordleFields(emptyOctordleFields());
+            setOctordlePasteHelper('');
           } else {
             setAnswer('');
           }
@@ -710,6 +820,36 @@ function AdminGameAnswers() {
     e.preventDefault();
     const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
     const isWordGrid = WORD_GRID_ANSWER_GAMES.includes(game);
+    const isEightWord = EIGHT_WORD_ANSWER_GAMES.includes(game);
+
+    if (isEightWord) {
+      const { entries: parsedEntries, badLines } = parseBulkOctordleText(bulkText);
+      if (badLines.length > 0) {
+        toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
+        return;
+      }
+      if (parsedEntries.length === 0) {
+        toast.error('Paste at least one date.');
+        return;
+      }
+
+      setBulkSaving(true);
+      try {
+        const entries = parsedEntries.map((e2) => ({ date: e2.date, answer: e2.words.join(', ') }));
+        const res = await Axios.post(`${baseURL}/games/set-answers-bulk.php`, { user_id: userId, game, entries });
+        if (res.data.status === 'success') {
+          toast.success(`Saved ${res.data.saved} answer(s).`);
+          setBulkText('');
+        } else {
+          toast.error(res.data.message || 'Failed to save answers.');
+        }
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to save answers.');
+      } finally {
+        setBulkSaving(false);
+      }
+      return;
+    }
 
     if (isWordGrid) {
       const { entries: parsedEntries, badLines } = parseBulkQuordleText(bulkText);
@@ -818,6 +958,7 @@ function AdminGameAnswers() {
                 <option value="connections">Connections</option>
                 <option value="phrazle">Phrazle</option>
                 <option value="quordle">Quordle</option>
+                <option value="octordle">Octordle</option>
               </Form.Select>
             </Form.Group>
 
@@ -945,6 +1086,41 @@ function AdminGameAnswers() {
                   ))}
                 </Row>
               </>
+            ) : EIGHT_WORD_ANSWER_GAMES.includes(game) ? (
+              <>
+                <Form.Group className="mb-3">
+                  <Form.Label>Paste From Source (optional - just to fill in the fields below)</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={3}
+                    value={octordlePasteHelper}
+                    onChange={(e) => setOctordlePasteHelper(e.target.value)}
+                    placeholder={'Paste exactly as copied from the source site, e.g.\nOctordle 1771 - 30/11/2026 - MOUTH, DINER, FLUME, FOLIO, FLYER, EAGLE, THORN, GUARD'}
+                  />
+                  <Button variant="outline-secondary" size="sm" className="mt-2" onClick={handleFillOctordleFromPaste}>
+                    Fill In Fields Below From Paste
+                  </Button>
+                </Form.Group>
+
+                <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                  This is what actually gets saved - type directly, or review/edit what the paste above filled in.
+                </p>
+                <Row>
+                  {OCTORDLE_POSITIONS.map((p) => (
+                    <Col xs={6} key={p}>
+                      <Form.Group className="mb-3">
+                        <Form.Label className="fw-bold">{p}</Form.Label>
+                        <Form.Control
+                          type="text"
+                          value={octordleFields[p]}
+                          onChange={(e) => setOctordleFields((prev) => ({ ...prev, [p]: e.target.value.toUpperCase() }))}
+                          placeholder="e.g. MOUTH"
+                        />
+                      </Form.Group>
+                    </Col>
+                  ))}
+                </Row>
+              </>
             ) : (
               <Form.Group className="mb-3">
                 <Form.Label>Answer</Form.Label>
@@ -992,6 +1168,15 @@ function AdminGameAnswers() {
                 {'Nov 30, 2026\t#1771\tSHUNT · SMEAR · MINER · WINCH\nNov 29, 2026\t#1770\tDELAY · LATTE · NERVE · SHEIK'}
               </pre>
             </>
+          ) : EIGHT_WORD_ANSWER_GAMES.includes(game) ? (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+                For backfilling many dates at once. Paste directly from the source site - one line per date (a leading "- " bullet is fine). The puzzle number is cross-checked against the date, same safety net as Quordle's. Note the source's date is day/month/year:
+              </p>
+              <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
+                {'Octordle 1771 - 30/11/2026 - MOUTH, DINER, FLUME, FOLIO, FLYER, EAGLE, THORN, GUARD\nOctordle 1770 - 29/11/2026 - PIXIE, YEAST, SATYR, SHYLY, FRISK, BLAME, AUDIT, GOOSE'}
+              </pre>
+            </>
           ) : (
             <>
               <p className="text-muted" style={{ fontSize: '0.9rem' }}>
@@ -1013,7 +1198,9 @@ function AdminGameAnswers() {
                     ? 'November 30th, 2026 – Turn the Tables / Hit a Wall'
                     : WORD_GRID_ANSWER_GAMES.includes(game)
                       ? 'Nov 30, 2026\t#1771\tSHUNT · SMEAR · MINER · WINCH'
-                      : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
+                      : EIGHT_WORD_ANSWER_GAMES.includes(game)
+                        ? 'Octordle 1771 - 30/11/2026 - MOUTH, DINER, FLUME, FOLIO, FLYER, EAGLE, THORN, GUARD'
+                        : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
               />
             </Form.Group>
             <Button type="submit" variant="primary" disabled={bulkSaving}>
