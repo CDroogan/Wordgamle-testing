@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, isTaggedPeriodGraceExpired } from '../../../utils/gracePeriod';
 import { formatConnectionsHeader } from '../../../utils/gameShareFormat';
 import { parseConnectionsAnswer } from '../../../utils/connectionsAnswerFormat';
 
@@ -156,6 +156,13 @@ function ConnectionsScoreByDate() {
     });
 
     const answerGroups = parseConnectionsAnswer(answer);
+    // A real result reveals the answer as soon as it's visible here, same
+    // as always - but a No Play date still has a live grace window (a
+    // genuine late result could still land there up to 3 hours after this
+    // period ended), so the answer is withheld until that's fully closed.
+    // Same check the GameFeed Spoiler Alert feature uses.
+    const isNoPlay = statsChart.length === 0 || statsChart.some((item) => item.gamePlayed === 'no');
+    const canRevealAnswer = !isNoPlay || isTaggedPeriodGraceExpired('connections', formatDateForBackend(startDate), null);
 
     return (
         <>
@@ -219,9 +226,11 @@ function ConnectionsScoreByDate() {
                         </div>
                     )}
 
-                    {/* Shown for every period on/after the Gamler's own Start Date -
-                        Win or No Play - once an answer has been entered for it. */}
-                    {answerGroups && (
+                    {/* Shown once an answer has been entered, for every period on/after
+                        the Gamler's own Start Date - immediately for a real result,
+                        but only once this period's 3-hour grace window has fully
+                        closed for a No Play (canRevealAnswer above). */}
+                    {answerGroups && canRevealAnswer && (
                         <div className='mx-auto my-3 text-start' style={{ maxWidth: '420px' }}>
                             {answerGroups.map((group, i) => (
                                 <p className='mb-1' key={i}>

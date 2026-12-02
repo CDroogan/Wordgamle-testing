@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, isTaggedPeriodGraceExpired } from '../../../utils/gracePeriod';
 import { formatWordleHeader } from '../../../utils/gameShareFormat';
 
 function WordleScoreByDate() {
@@ -173,6 +173,17 @@ function WordleScoreByDate() {
     // Format createdAt to display as DD-MM-YYYY
     const formatCreatedAt = (createdat) => moment(createdat).format('MMM D, YYYY');
 
+    // A real Win/Loss result reveals the answer as soon as it's visible
+    // here, same as always - but a No Play date (nothing returned at all,
+    // or an explicit No Play row) still has a live grace window: the
+    // Gamler could submit a genuine late result up to 3 hours after this
+    // period ended, and the answer shouldn't be sitting there spoiling
+    // that for them in the meantime. isTaggedPeriodGraceExpired is the
+    // same check the GameFeed Spoiler Alert feature uses for exactly this
+    // "has this period's grace window fully closed" question.
+    const isNoPlay = statsChart.length === 0 || statsChart.some((item) => item.gamePlayed === 'no');
+    const canRevealAnswer = !isNoPlay || isTaggedPeriodGraceExpired('wordle', formatDateForBackend(startDate), null);
+
     // const ExampleCustomInput = forwardRef(({ value, onClick }, ref) => (
     //     <Button className="example-custom-input wordle-btn px-5 btn btn-primary" onClick={onClick} ref={ref}>
     //         Go To Date
@@ -293,17 +304,19 @@ function WordleScoreByDate() {
                             </div>
                         )}
 
-                        {/* Shown for every period on/after the Gamler's own Start
-                            Date - Win, Loss or No Play - once an answer has been
-                            entered for it, regardless of which of the branches
-                            above rendered. Stretched, letter by letter, to
+                        {/* Shown once an answer has been entered, for every period
+                            on/after the Gamler's own Start Date - immediately for
+                            a Win/Loss, but only once this period's 3-hour grace
+                            window has fully closed for a No Play (canRevealAnswer
+                            above), since a genuine late result could still land
+                            there until then. Stretched, letter by letter, to
                             exactly match the result grid's own measured width
                             (gridWidth) - a fixed letter-spacing value can't do
                             that consistently on its own, since different
                             letters (W/O vs E/N/S/T) have different natural
                             widths, so two same-length words would otherwise
                             come out different total widths. */}
-                        {answer && (
+                        {answer && canRevealAnswer && (
                             // Without a measured gridWidth yet (this session's
                             // first date happened to be one with no grid to
                             // measure, e.g. a No Play day), a block-level flex
