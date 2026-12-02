@@ -249,9 +249,23 @@ function QuordleScoreByDate() {
                         closed for a No Play (canRevealAnswer above). Centered 2x2
                         grid, per the mockup. */}
                     {answerWords && canRevealAnswer && (
-                        <div className='text-center my-3' style={{ color: '#330072', fontWeight: 'bold', fontSize: '1.2rem' }}>
-                            <div>{answerWords[0]} {answerWords[1]}</div>
-                            <div>{answerWords[2]} {answerWords[3]}</div>
+                        <div className='text-center my-3'>
+                            <div
+                                style={{
+                                    display: 'inline-grid',
+                                    gridTemplateColumns: 'auto auto',
+                                    columnGap: '0.85rem',
+                                    rowGap: '0.25rem',
+                                    color: '#330072',
+                                    fontWeight: 'bold',
+                                    fontSize: '1.2rem',
+                                }}
+                            >
+                                <div style={{ textAlign: 'right' }}>{answerWords[0]}</div>
+                                <div style={{ textAlign: 'left' }}>{answerWords[1]}</div>
+                                <div style={{ textAlign: 'right' }}>{answerWords[2]}</div>
+                                <div style={{ textAlign: 'left' }}>{answerWords[3]}</div>
+                            </div>
                         </div>
                     )}
 
