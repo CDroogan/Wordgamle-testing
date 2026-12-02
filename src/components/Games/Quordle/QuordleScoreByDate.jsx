@@ -7,6 +7,7 @@ import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
 import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { formatQuordleHeader } from '../../../utils/gameShareFormat';
 
 function QuordleScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -176,7 +177,7 @@ function QuordleScoreByDate() {
                     {statsChart.length > 0 ? (
                         statsChart.map((item, index) => {
                             console.log(item);
-                            const cleanedScore = item.quordlescore
+                            const cleanedScore = formatQuordleHeader(item.quordlescore) || item.quordlescore
                                 .replace(/[🟥🟨🟩⬛⬜🙂]/g, "") // remove emojis
                                 .replace(/m-w\.com\/games\/quordle\//g, "") // remove link
                                 .split("\n") // split lines

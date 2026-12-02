@@ -7,6 +7,7 @@ import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
 import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { formatPhrazleHeader } from '../../../utils/gameShareFormat';
 
 function PhrazleScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -237,7 +238,7 @@ function PhrazleScoreByDate() {
                 {statsChart.length > 0 ? (
                     statsChart.map((char, index) => {
                         const cleanedScore = char.phrazlescore.replace(/[🟨,🟩,🟦,🟪,⬜]/g, "");
-                        const phrasle_score_text = cleanedScore.replace(/#phrazle|https:\/\/solitaired.com\/phrazle/g, '');
+                        const phrasle_score_text = formatPhrazleHeader(char.phrazlescore) || cleanedScore.replace(/#phrazle|https:\/\/solitaired.com\/phrazle/g, '');
                         const lettersAndNumbersRemoved = char.phrazlescore.replace(/[a-zA-Z0-9,#:./\\]/g, "");
                         const phrazleScore = splitIntoRows(lettersAndNumbersRemoved);
                         const date = new Date(char.createdat);

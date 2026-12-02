@@ -7,6 +7,7 @@ import PhrazlePlayService from './PhrazlePlayService';
 import PhrazleScoreByDate from './PhrazleScoreByDate';
 import PhrazleGuessDistribution from './PhrazleGuessDistribution';
 import GroupButtonsRow from '../GroupButtonsRow';
+import { formatPhrazleHeader } from '../../../utils/gameShareFormat';
 
 function PhrazleStat() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -108,7 +109,7 @@ function PhrazleStat() {
                                                     {data.length > 0 ? (
                                                         data.map((char, index) => {
                                                             const cleanedScore = char.phrazlescore.replace(/[🟨,🟩,🟦,🟪,⬜]/g, "");
-                                                            const phrazle_score_text = cleanedScore.replace(/#phrazle|https:\/\/solitaired.com\/phrazle/g, '');
+                                                            const phrazle_score_text = formatPhrazleHeader(char.phrazlescore) || cleanedScore.replace(/#phrazle|https:\/\/solitaired.com\/phrazle/g, '');
                                                             const lettersAndNumbersRemoved = char.phrazlescore.replace(/[a-zA-Z0-9,#:./\\]/g, "");
                                                             const phrazleScore = splitIntoRows(lettersAndNumbersRemoved);
                                                             

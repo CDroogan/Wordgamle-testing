@@ -7,6 +7,7 @@ import QuordlePlayService from './QuordlePlayService';
 import QuordleScoreByDate from './QuordleScoreByDate';
 import QuordleGuessDistribution from './QuordleGuessDistribution';
 import GroupButtonsRow from '../GroupButtonsRow';
+import { formatQuordleHeader } from '../../../utils/gameShareFormat';
 
 function Quordletat() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -81,7 +82,7 @@ function Quordletat() {
                                     statschart && Array.isArray(statschart) && statschart.length > 0 ? (
                                         statschart.map((char, index) => {
 
-                                            const cleanedScore = char.quordlescore
+                                            const cleanedScore = formatQuordleHeader(char.quordlescore) || char.quordlescore
                                                 .replace(/[🟥🟨🟩⬛⬜🙂]/gu, "") // remove emojis
                                                 .replace(/m-w\.com\/games\/quordle\//g, "") // remove link
                                                 .split("\n")

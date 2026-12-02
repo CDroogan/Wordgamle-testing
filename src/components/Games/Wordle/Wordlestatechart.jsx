@@ -7,6 +7,7 @@ import Wordlestatistics from './Wordlestatistics';
 import WordlePlayService from './WordlePlayService';
 import WordleGuessDistribution from './WordleGuessDistribution';
 import GroupButtonsRow from '../GroupButtonsRow';
+import { formatWordleHeader } from '../../../utils/gameShareFormat';
 
 function Wordlestatechart() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -89,8 +90,7 @@ function Wordlestatechart() {
                                 ) : (
                                     statschart && Array.isArray(statschart) && statschart.length > 0 ? (
                                         statschart.map((char, index) => {
-                                            const cleanedScore = char.wordlescore.replace(/[🟩🟨⬜⬛]/g, "");
-                                            const scoreParts = cleanedScore.split(" ");
+                                            const cleanedScore = formatWordleHeader(char.wordlescore) || char.wordlescore.replace(/[🟩🟨⬜⬛]/g, "");
                                             const lettersAndNumbersRemoved = char.wordlescore.replace(/[a-zA-Z0-9,/\\]/g, "");
                                             const removespace = lettersAndNumbersRemoved.replace(/\s+/g, '');
                                             const wordleScores = splitIntoRows(removespace, 5);

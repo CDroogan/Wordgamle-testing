@@ -7,6 +7,7 @@ import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
 import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { formatWordleHeader } from '../../../utils/gameShareFormat';
 
 function WordleScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -252,7 +253,12 @@ function WordleScoreByDate() {
                         {statsChart.length > 0 ? (
                             statsChart.map((item, itemIndex) => {
                                 const gamleScore = item.gamlescore;
-                                const cleanedScore = item.wordlescore.replace(/[🟩🟨⬜⬛]/g, "");
+                                // Parsed-and-templated, not the raw pasted text - so any extra
+                                // text the source site added that day (e.g. NYT's Archive
+                                // "5-for-5 Challenge Complete" banner) never leaks into the
+                                // display. Falls back to the old strip-emoji behavior only if
+                                // parsing can't find a recognizable score line at all.
+                                const cleanedScore = formatWordleHeader(item.wordlescore) || item.wordlescore.replace(/[🟩🟨⬜⬛]/g, "");
                                 const lettersAndNumbersRemoved = item.wordlescore.replace(/[a-zA-Z0-9,/\\]/g, "");
                                 const removespace = lettersAndNumbersRemoved.replace(/\s+/g, '');
                                 const wordleScores = splitIntoRows(removespace, 5);

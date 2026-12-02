@@ -7,6 +7,7 @@ import ConnectionPlayService from './ConnectionPlayService';
 import ConnectionsScoreByDate from './ConnectionsScoreByDate';
 import ConnectionsGuessDistribution from './ConnectionsGuessDistribution';
 import GroupButtonsRow from '../GroupButtonsRow';
+import { formatConnectionsHeader } from '../../../utils/gameShareFormat';
 
 function ConnectionStat() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -80,7 +81,7 @@ function ConnectionStat() {
                                     statschart && Array.isArray(statschart) && statschart.length > 0 ? (
                                         statschart.map((char, index) => {
 
-                                            const cleanedScore = char.connectionsscore.replace(/[🟨,🟩,🟦,🟪]/g, "");
+                                            const cleanedScore = formatConnectionsHeader(char.connectionsscore) || char.connectionsscore.replace(/[🟨,🟩,🟦,🟪]/g, "");
                                             const lettersAndNumbersRemoved = char.connectionsscore.replace(/[a-zA-Z0-9,#:/\\]/g, "");
                                             const removespace = lettersAndNumbersRemoved.replace(/\s+/g, '');
                                             const connectionsScore = splitIntoRows(removespace, 4);

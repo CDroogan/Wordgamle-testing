@@ -7,6 +7,7 @@ import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
 import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { formatConnectionsHeader } from '../../../utils/gameShareFormat';
 
 function ConnectionsScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -176,7 +177,7 @@ function ConnectionsScoreByDate() {
                     {statsChart.length > 0 ? (
                         statsChart.map(item => {
                             const gamleScore = item.gamlescore;
-                            const cleanedScore = item.connectionsscore.replace(/[🟨🟩🟦🟪]/g, "");
+                            const cleanedScore = formatConnectionsHeader(item.connectionsscore) || item.connectionsscore.replace(/[🟨🟩🟦🟪]/g, "");
                             const lettersAndNumbersRemoved = item.connectionsscore.replace(/[a-zA-Z0-9,#/\\]/g, "");
                             const removespace = lettersAndNumbersRemoved.replace(/\s+/g, '');
                             const connectionsScore = splitIntoRows(removespace, 4);

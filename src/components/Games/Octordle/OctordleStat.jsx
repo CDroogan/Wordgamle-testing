@@ -6,6 +6,7 @@ import Octordlestatistics from './OctordleStatistics';
 import OctordlePlayService from './OctordlePlayService';
 import OctordleScoreByDate from './OctordleScoreByDate';
 import GroupButtonsRow from '../GroupButtonsRow';
+import { formatOctordleHeader } from '../../../utils/gameShareFormat';
 
 function Octordletat() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -76,7 +77,7 @@ function Octordletat() {
                                     statschart && Array.isArray(statschart) && statschart.length > 0 ? (
                                         statschart.map((char, index) => {
 
-                                            const cleanedScore = char.octordlescore
+                                            const cleanedScore = formatOctordleHeader(char.octordlescore) || char.octordlescore
                                                 .split("\n")
                                                 .map(line => line.trim())
                                                 .find(line => line.startsWith("Daily Octordle")) || "";

@@ -7,6 +7,7 @@ import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
 import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { formatOctordleHeader } from '../../../utils/gameShareFormat';
 
 function OctordleScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -158,7 +159,7 @@ function OctordleScoreByDate() {
 
                     {statsChart.length > 0 ? (
                         statsChart.map((item, index) => {
-                            const cleanedScore = item.octordlescore
+                            const cleanedScore = formatOctordleHeader(item.octordlescore) || item.octordlescore
                                 .split("\n")
                                 .map(line => line.trim())
                                 .find(line => line.startsWith("Daily Octordle")) || "";
