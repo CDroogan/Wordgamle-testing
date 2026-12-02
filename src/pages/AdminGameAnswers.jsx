@@ -5,7 +5,7 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import { toast } from 'react-toastify';
 import moment from 'moment-timezone';
-import { getConnectionsGameNumber } from '../utils/gracePeriod';
+import { getConnectionsGameNumber, getQuordleGameNumber } from '../utils/gracePeriod';
 
 const MULTILINE_ANSWER_GAMES = ['connections'];
 const CONNECTIONS_COLORS = ['Yellow', 'Green', 'Blue', 'Purple'];
@@ -80,72 +80,64 @@ function parsePhrazleLine(line) {
   return { date: parsedDate.format('YYYY-MM-DD'), amPhrase: amPhrase.trim(), pmPhrase: pmPhrase.trim() };
 }
 
-// Quordle's source list isn't one line per date like Phrazle's - it's a
-// block per date: a date line (e.g. "Dec 1, 2026"), a "Daily #N" line,
-// then the 4 words one per line. Handles both one block (the single-entry
-// paste helper) and many in sequence (Bulk Import), and also the plain
-// "YYYY-MM-DD word1, word2, word3, word4" single line Export produces, so
-// Export output can be pasted straight back into Bulk Import. The site's
-// own "Daily #N" doesn't match this app's real Quordle game number
-// (confirmed separately against the epoch math), so it's skipped rather
-// than cross-checked - only the date itself is validated.
-function parseQuordleBlockText(text) {
+// One line per calendar date, e.g.
+// "Nov 30, 2026	#1771	SHUNT · SMEAR · MINER · WINCH" (as copied from
+// minutecryptic.org's archive table - tab or space separated columns; a
+// markdown link around the date, if the copy includes one, is stripped
+// first). Unlike quordle.uk's "Daily #N" (confirmed NOT to match this
+// app's real Quordle numbering), minutecryptic.org's puzzle number WAS
+// confirmed to match this app's own epoch math exactly, so it's cross-
+// checked the same way Connections' puzzle number is. Also accepts the
+// plain "YYYY-MM-DD word1, word2, word3, word4" single line Export
+// produces (already-trusted, no number to check), so Export output can be
+// pasted straight back into Bulk Import.
+function parseQuordleAnswerLine(line) {
+  const exportMatch = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);
+  if (exportMatch) {
+    const words = exportMatch[2].split(',').map((w) => w.trim()).filter(Boolean);
+    if (words.length !== 4) return null;
+    return { date: exportMatch[1], words: words.map((w) => w.toUpperCase()), number: null };
+  }
+
+  const cleaned = line.replace(/\[([^\]]+)\]\([^)]*\)/, '$1').trim();
+  const m = cleaned.match(/^(.+?)\s+#(\d+)\s+(.+)$/);
+  if (!m) return null;
+  const [, dateTextRaw, numberText, wordsText] = m;
+  const parsedDate = moment(dateTextRaw.trim(), ['MMMM D, YYYY', 'MMM D, YYYY', 'YYYY-MM-DD', 'M/D/YYYY'], true);
+  if (!parsedDate.isValid()) return null;
+  const words = wordsText.split('·').map((w) => w.trim()).filter(Boolean);
+  if (words.length !== 4) return null;
+  return { date: parsedDate.format('YYYY-MM-DD'), words: words.map((w) => w.toUpperCase()), number: parseInt(numberText, 10) };
+}
+
+// Cross-checks a parsed line's puzzle number (when it has one) against
+// the date via the same epoch math the rest of the app uses - returns an
+// error string, or null if it's fine (or there's no number to check).
+function quordleNumberMismatch(parsed) {
+  if (parsed.number === null) return null;
+  const expectedNumber = getQuordleGameNumber(moment(parsed.date, 'YYYY-MM-DD').toDate());
+  if (expectedNumber === parsed.number) return null;
+  return `expected #${expectedNumber} for that date, not #${parsed.number}`;
+}
+
+function parseBulkQuordleText(text) {
   const entries = [];
   const badLines = [];
-  let current = null;
-
-  const flushIncomplete = () => {
-    if (current && current.words.length > 0 && current.words.length < 4) {
-      badLines.push(`${current.date} (only ${current.words.length} word(s) found)`);
-    }
-    current = null;
-  };
-
   (text || '').split('\n').forEach((rawLine) => {
     const line = rawLine.trim();
     if (!line) return;
-
-    const combinedMatch = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);
-    if (combinedMatch) {
-      flushIncomplete();
-      const words = combinedMatch[2].split(',').map((w) => w.trim()).filter(Boolean);
-      if (words.length === 4) {
-        entries.push({ date: combinedMatch[1], words: words.map((w) => w.toUpperCase()) });
-      } else {
-        badLines.push(line);
-      }
-      return;
-    }
-
-    if (/^Daily\s*#?\d+\s*$/i.test(line)) {
-      return;
-    }
-
-    const parsedDate = moment(line, ['MMMM D, YYYY', 'MMM D, YYYY', 'M/D/YYYY'], true);
-    if (parsedDate.isValid()) {
-      flushIncomplete();
-      current = { date: parsedDate.format('YYYY-MM-DD'), words: [] };
-      return;
-    }
-
-    if (!current) {
+    const parsed = parseQuordleAnswerLine(line);
+    if (!parsed) {
       badLines.push(line);
       return;
     }
-
-    if (current.words.length >= 4) {
-      badLines.push(line);
+    const mismatch = quordleNumberMismatch(parsed);
+    if (mismatch) {
+      badLines.push(`${line} (${mismatch})`);
       return;
     }
-
-    current.words.push(line.toUpperCase());
-    if (current.words.length === 4) {
-      entries.push({ date: current.date, words: current.words });
-      current = null;
-    }
+    entries.push({ date: parsed.date, words: parsed.words });
   });
-  flushIncomplete();
-
   return { entries, badLines };
 }
 
@@ -221,18 +213,22 @@ function AdminGameAnswers() {
   const [quordlePasteHelper, setQuordlePasteHelper] = useState('');
 
   const handleFillQuordleFromPaste = () => {
-    const { entries, badLines } = parseQuordleBlockText(quordlePasteHelper);
-    if (entries.length !== 1 || badLines.length > 0) {
-      toast.error('Couldn\'t read that as one date\'s 4 words - expected a date line (the "Daily #N" line is fine too, it\'s ignored), then the 4 words, one per line.');
+    const parsed = parseQuordleAnswerLine(quordlePasteHelper.trim());
+    if (!parsed) {
+      toast.error('Couldn\'t read that line - expected "Month D, YYYY  #N  WORD1 · WORD2 · WORD3 · WORD4".');
       return;
     }
-    const [{ date: parsedDate, words }] = entries;
+    const mismatch = quordleNumberMismatch(parsed);
+    if (mismatch) {
+      toast.error(`That line looks off: ${mismatch}. Double check it before filling in.`);
+      return;
+    }
     const selectedDateStr = moment(date).format('YYYY-MM-DD');
-    if (parsedDate !== selectedDateStr) {
-      toast.error(`This paste is for ${moment(parsedDate).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
+    if (parsed.date !== selectedDateStr) {
+      toast.error(`This paste is for ${moment(parsed.date).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
       return;
     }
-    setQuordleFields(Object.fromEntries(QUORDLE_POSITIONS.map((p, i) => [p, words[i]])));
+    setQuordleFields(Object.fromEntries(QUORDLE_POSITIONS.map((p, i) => [p, parsed.words[i]])));
     toast.success('Filled in - review each field below, then Save.');
   };
 
@@ -519,11 +515,11 @@ function AdminGameAnswers() {
       }
       // Same re-check as Connections above, in case the Date field or the
       // paste box changed after "Fill In Fields" was clicked.
-      const pastedBlock = quordlePasteHelper.trim();
-      if (pastedBlock) {
-        const { entries } = parseQuordleBlockText(pastedBlock);
-        if (entries.length === 1 && entries[0].date !== selectedDateStr) {
-          toast.error(`The pasted text above is for ${moment(entries[0].date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
+      const pastedLine = quordlePasteHelper.trim();
+      if (pastedLine) {
+        const parsed = parseQuordleAnswerLine(pastedLine);
+        if (parsed && parsed.date !== selectedDateStr) {
+          toast.error(`The pasted text above is for ${moment(parsed.date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
           return;
         }
       }
@@ -716,7 +712,7 @@ function AdminGameAnswers() {
     const isWordGrid = WORD_GRID_ANSWER_GAMES.includes(game);
 
     if (isWordGrid) {
-      const { entries: parsedEntries, badLines } = parseQuordleBlockText(bulkText);
+      const { entries: parsedEntries, badLines } = parseBulkQuordleText(bulkText);
       if (badLines.length > 0) {
         toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
         return;
@@ -923,7 +919,7 @@ function AdminGameAnswers() {
                     rows={6}
                     value={quordlePasteHelper}
                     onChange={(e) => setQuordlePasteHelper(e.target.value)}
-                    placeholder={'Paste exactly as copied from the source site, e.g.\nDec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY'}
+                    placeholder={'Paste exactly as copied from the source site, e.g.\nNov 30, 2026\t#1771\tSHUNT · SMEAR · MINER · WINCH'}
                   />
                   <Button variant="outline-secondary" size="sm" className="mt-2" onClick={handleFillQuordleFromPaste}>
                     Fill In Fields Below From Paste
@@ -990,10 +986,10 @@ function AdminGameAnswers() {
           ) : WORD_GRID_ANSWER_GAMES.includes(game) ? (
             <>
               <p className="text-muted" style={{ fontSize: '0.9rem' }}>
-                For backfilling many dates at once. Paste directly from the source site - a date line, then that day's "Daily #N" line (ignored - it doesn't match this app's real Quordle numbering) and 4 word lines, repeated per date:
+                For backfilling many dates at once. Paste directly from the source site - one line per date (date, puzzle number, and the 4 words separated by middle dots). The puzzle number is cross-checked against the date, same safety net as Connections' puzzle number:
               </p>
               <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
-                {'Dec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY\nNov 30, 2026\nDaily #334\nGRIPE\nSOLID\nSHAME\nCRUEL'}
+                {'Nov 30, 2026\t#1771\tSHUNT · SMEAR · MINER · WINCH\nNov 29, 2026\t#1770\tDELAY · LATTE · NERVE · SHEIK'}
               </pre>
             </>
           ) : (
@@ -1016,7 +1012,7 @@ function AdminGameAnswers() {
                   : DUAL_PERIOD_ANSWER_GAMES.includes(game)
                     ? 'November 30th, 2026 – Turn the Tables / Hit a Wall'
                     : WORD_GRID_ANSWER_GAMES.includes(game)
-                      ? 'Dec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY'
+                      ? 'Nov 30, 2026\t#1771\tSHUNT · SMEAR · MINER · WINCH'
                       : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
               />
             </Form.Group>
