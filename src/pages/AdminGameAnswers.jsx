@@ -9,6 +9,13 @@ import { getConnectionsGameNumber } from '../utils/gracePeriod';
 
 const MULTILINE_ANSWER_GAMES = ['connections'];
 const CONNECTIONS_COLORS = ['Yellow', 'Green', 'Blue', 'Purple'];
+// Phrazle is twice-daily, not once-daily like every other game here - one
+// calendar date has an independent AM answer and an independent PM
+// answer, not a single combined one. Stored as two separate game_name
+// values ("phrazle-am"/"phrazle-pm") rather than a schema change, since
+// nothing in game_answers' design enforces which game names are valid.
+const DUAL_PERIOD_ANSWER_GAMES = ['phrazle'];
+const PHRAZLE_PERIODS = ['AM', 'PM'];
 
 // The real text copied from a source site has no emoji square at all -
 // just e.g. "Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one
@@ -48,6 +55,22 @@ function extractConnectionsHeaderDate(raw) {
     if (parsedDate.isValid()) return parsedDate.format('YYYY-MM-DD');
   }
   return null;
+}
+
+// One line = one calendar date's AM and PM answers together, e.g.
+// "November 30th, 2026 – Turn the Tables / Hit a Wall" (as copied from
+// the source list) or "2026-11-30 – Turn the Tables / Hit a Wall"
+// (already-trusted, e.g. from Export for Another Site). Always split on
+// an EN DASH specifically (never a plain hyphen), since a phrase itself
+// could contain one.
+function parsePhrazleLine(line) {
+  const m = line.match(/^(.+?)\s*–\s*(.+?)\s*\/\s*(.+)$/);
+  if (!m) return null;
+  const [, dateTextRaw, amPhrase, pmPhrase] = m;
+  const dateText = dateTextRaw.replace(/,/g, '').replace(/(\d+)(st|nd|rd|th)\b/gi, '$1').trim();
+  const parsedDate = moment(dateText, ['MMMM D YYYY', 'MMM D YYYY', 'YYYY-MM-DD', 'M/D/YYYY'], true);
+  if (!parsedDate.isValid()) return null;
+  return { date: parsedDate.format('YYYY-MM-DD'), amPhrase: amPhrase.trim(), pmPhrase: pmPhrase.trim() };
 }
 
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
@@ -95,6 +118,26 @@ function AdminGameAnswers() {
     toast.success('Filled in - review each field below, then Save.');
   };
 
+  // Phrazle's single-entry fields: AM Phrase + PM Phrase, typed directly
+  // (same paste-is-just-a-convenience principle as Connections).
+  const [phrazleFields, setPhrazleFields] = useState({ AM: '', PM: '' });
+  const [phrazlePasteHelper, setPhrazlePasteHelper] = useState('');
+
+  const handleFillPhrazleFromPaste = () => {
+    const parsed = parsePhrazleLine(phrazlePasteHelper.trim());
+    if (!parsed) {
+      toast.error("Couldn't read that line - expected \"Month D, YYYY – AM phrase / PM phrase\".");
+      return;
+    }
+    const selectedDateStr = moment(date).format('YYYY-MM-DD');
+    if (parsed.date !== selectedDateStr) {
+      toast.error(`This paste is for ${moment(parsed.date).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
+      return;
+    }
+    setPhrazleFields({ AM: parsed.amPhrase, PM: parsed.pmPhrase });
+    toast.success('Filled in - review each field below, then Save.');
+  };
+
   const [bulkText, setBulkText] = useState('');
   const [bulkSaving, setBulkSaving] = useState(false);
 
@@ -108,14 +151,42 @@ function AdminGameAnswers() {
   const handleExportAnswers = async () => {
     setExporting(true);
     try {
-      const res = await Axios.get(`${baseURL}/games/export-answers.php`, {
-        params: { user_id: userId, game },
-      });
-      if (res.data.status === 'success') {
-        setExportedText(res.data.text);
-        toast.success(`Exported ${res.data.count} answer(s).`);
+      if (DUAL_PERIOD_ANSWER_GAMES.includes(game)) {
+        // Each period exports its own simple "date answer" lines (a
+        // phrase never has an embedded newline) - merge them back
+        // together by date into the same "date – AM / PM" shape Bulk
+        // Import expects, rather than exposing the two halves separately.
+        const [amRes, pmRes] = await Promise.all(
+          PHRAZLE_PERIODS.map((p) => Axios.get(`${baseURL}/games/export-answers.php`, { params: { user_id: userId, game: `${game}-${p.toLowerCase()}` } }))
+        );
+        const byDate = {};
+        const lineRe = /^(\d{4}-\d{2}-\d{2})\s+(.+)$/;
+        (amRes.data.text || '').split('\n').forEach((l) => {
+          const m = l.match(lineRe);
+          if (m) byDate[m[1]] = { ...(byDate[m[1]] || {}), AM: m[2] };
+        });
+        (pmRes.data.text || '').split('\n').forEach((l) => {
+          const m = l.match(lineRe);
+          if (m) byDate[m[1]] = { ...(byDate[m[1]] || {}), PM: m[2] };
+        });
+        const dates = Object.keys(byDate).sort();
+        const incomplete = dates.filter((d) => !byDate[d].AM || !byDate[d].PM);
+        if (incomplete.length > 0) {
+          toast.error(`${incomplete.length} date(s) have only one period saved, not both - skipped: ${incomplete.slice(0, 3).join(', ')}`);
+        }
+        const lines = dates.filter((d) => byDate[d].AM && byDate[d].PM).map((d) => `${d} – ${byDate[d].AM} / ${byDate[d].PM}`);
+        setExportedText(lines.join('\n'));
+        toast.success(`Exported ${lines.length} date(s).`);
       } else {
-        toast.error(res.data.message || 'Export failed.');
+        const res = await Axios.get(`${baseURL}/games/export-answers.php`, {
+          params: { user_id: userId, game },
+        });
+        if (res.data.status === 'success') {
+          setExportedText(res.data.text);
+          toast.success(`Exported ${res.data.count} answer(s).`);
+        } else {
+          toast.error(res.data.message || 'Export failed.');
+        }
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Export failed.');
@@ -264,11 +335,21 @@ function AdminGameAnswers() {
 
   const checkSavedAnswer = async (gameArg, dateArg) => {
     setCheckingSaved(true);
+    const dateStr = moment(dateArg).format('YYYY-MM-DD');
     try {
-      const res = await Axios.get(`${baseURL}/games/get-answer.php`, {
-        params: { game: gameArg, date: moment(dateArg).format('YYYY-MM-DD') },
-      });
-      setSavedAnswer(res.data.status === 'success' ? res.data.answer : null);
+      if (DUAL_PERIOD_ANSWER_GAMES.includes(gameArg)) {
+        const results = await Promise.all(
+          PHRAZLE_PERIODS.map((p) => Axios.get(`${baseURL}/games/get-answer.php`, { params: { game: `${gameArg}-${p.toLowerCase()}`, date: dateStr } }))
+        );
+        const lines = PHRAZLE_PERIODS.map((p, i) => `${p}: ${results[i].data.status === 'success' ? results[i].data.answer : '(none)'}`);
+        const anySaved = results.some((r) => r.data.status === 'success');
+        setSavedAnswer(anySaved ? lines.join('\n') : null);
+      } else {
+        const res = await Axios.get(`${baseURL}/games/get-answer.php`, {
+          params: { game: gameArg, date: dateStr },
+        });
+        setSavedAnswer(res.data.status === 'success' ? res.data.answer : null);
+      }
     } catch (err) {
       setSavedAnswer(null);
     } finally {
@@ -294,6 +375,9 @@ function AdminGameAnswers() {
     e.preventDefault();
 
     const isMultiline = MULTILINE_ANSWER_GAMES.includes(game);
+    const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
+    const selectedDateStr = moment(date).format('YYYY-MM-DD');
+
     if (isMultiline) {
       const incomplete = CONNECTIONS_COLORS.some((c) => !connectionsFields[c].category.trim() || !connectionsFields[c].words.trim());
       if (incomplete) {
@@ -304,37 +388,70 @@ function AdminGameAnswers() {
       // edited) after "Fill In Fields" was clicked, without needing to
       // re-click it - same check, just re-run right before saving too.
       const headerDate = extractConnectionsHeaderDate(connectionsPasteHelper);
-      const selectedDateStr = moment(date).format('YYYY-MM-DD');
       if (headerDate && headerDate !== selectedDateStr) {
         toast.error(`The pasted text above is for ${moment(headerDate).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
         return;
+      }
+    } else if (isDualPeriod) {
+      if (!phrazleFields.AM.trim() || !phrazleFields.PM.trim()) {
+        toast.error('Please fill in both the AM and PM phrases.');
+        return;
+      }
+      const pastedLine = phrazlePasteHelper.trim();
+      if (pastedLine) {
+        const parsed = parsePhrazleLine(pastedLine);
+        if (parsed && parsed.date !== selectedDateStr) {
+          toast.error(`The pasted line above is for ${moment(parsed.date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
+          return;
+        }
       }
     } else if (!answer.trim()) {
       toast.error('Please enter the answer.');
       return;
     }
 
-    const answerToSave = isMultiline ? buildConnectionsAnswerText() : answer.trim();
     setSaving(true);
     try {
-      const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
-        user_id: userId,
-        game,
-        date: moment(date).format('YYYY-MM-DD'),
-        answer: answerToSave,
-      });
-
-      if (res.data.status === 'success') {
-        toast.success('Answer saved.');
-        if (isMultiline) {
-          setConnectionsFields(emptyConnectionsFields());
-          setConnectionsPasteHelper('');
+      if (isDualPeriod) {
+        const results = await Promise.all(
+          PHRAZLE_PERIODS.map((p) => Axios.post(`${baseURL}/games/set-answer.php`, {
+            user_id: userId,
+            game: `${game}-${p.toLowerCase()}`,
+            date: selectedDateStr,
+            answer: phrazleFields[p].trim(),
+          }))
+        );
+        const allOk = results.every((r) => r.data.status === 'success');
+        if (allOk) {
+          toast.success('AM and PM answers saved.');
+          setPhrazleFields({ AM: '', PM: '' });
+          setPhrazlePasteHelper('');
+          setSavedAnswer(PHRAZLE_PERIODS.map((p, i) => `${p}: ${results[i].data.status === 'success' ? phrazleFields[p].trim() : '(failed)'}`).join('\n'));
         } else {
-          setAnswer('');
+          const failedAt = PHRAZLE_PERIODS.find((p, i) => results[i].data.status !== 'success');
+          toast.error(`Failed to save the ${failedAt} answer: ${results[PHRAZLE_PERIODS.indexOf(failedAt)].data.message || 'unknown error'}`);
         }
-        setSavedAnswer(answerToSave);
       } else {
-        toast.error(res.data.message || 'Failed to save answer.');
+        const answerToSave = isMultiline ? buildConnectionsAnswerText() : answer.trim();
+        const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
+          user_id: userId,
+          game,
+          date: selectedDateStr,
+          answer: answerToSave,
+        });
+
+        if (res.data.status === 'success') {
+          toast.success('Answer saved.');
+          if (isMultiline) {
+            setConnectionsFields(emptyConnectionsFields());
+            setConnectionsPasteHelper('');
+          } else {
+            setAnswer('');
+          }
+          setSavedAnswer(answerToSave);
+        } else {
+          toast.error(res.data.message || 'Failed to save answer.');
+        }
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to save answer.');
@@ -438,8 +555,62 @@ function AdminGameAnswers() {
     return { entries, badLines };
   };
 
+  // One line per calendar date, each with both periods' phrases together
+  // (see parsePhrazleLine) - splits into two separate entry lists, one
+  // per period, since they're saved as two independent game_name values.
+  const parseBulkPhrazleText = (text) => {
+    const amEntries = [];
+    const pmEntries = [];
+    const badLines = [];
+    text.split('\n').forEach((rawLine) => {
+      const line = rawLine.trim().replace(/^[•\-*]\s*/, '');
+      if (!line) return;
+      const parsed = parsePhrazleLine(line);
+      if (!parsed) {
+        badLines.push(line);
+        return;
+      }
+      amEntries.push({ date: parsed.date, answer: parsed.amPhrase });
+      pmEntries.push({ date: parsed.date, answer: parsed.pmPhrase });
+    });
+    return { amEntries, pmEntries, badLines };
+  };
+
   const handleBulkSubmit = async (e) => {
     e.preventDefault();
+    const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
+
+    if (isDualPeriod) {
+      const { amEntries, pmEntries, badLines } = parseBulkPhrazleText(bulkText);
+      if (badLines.length > 0) {
+        toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
+        return;
+      }
+      if (amEntries.length === 0) {
+        toast.error('Paste at least one line.');
+        return;
+      }
+
+      setBulkSaving(true);
+      try {
+        const [amRes, pmRes] = await Promise.all([
+          Axios.post(`${baseURL}/games/set-answers-bulk.php`, { user_id: userId, game: `${game}-am`, entries: amEntries }),
+          Axios.post(`${baseURL}/games/set-answers-bulk.php`, { user_id: userId, game: `${game}-pm`, entries: pmEntries }),
+        ]);
+        if (amRes.data.status === 'success' && pmRes.data.status === 'success') {
+          toast.success(`Saved ${amRes.data.saved} AM and ${pmRes.data.saved} PM answer(s).`);
+          setBulkText('');
+        } else {
+          toast.error(amRes.data.message || pmRes.data.message || 'Failed to save answers.');
+        }
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to save answers.');
+      } finally {
+        setBulkSaving(false);
+      }
+      return;
+    }
+
     const { entries, badLines } = MULTILINE_ANSWER_GAMES.includes(game)
       ? parseBulkConnectionsText(bulkText)
       : parseBulkText(bulkText);
@@ -485,6 +656,7 @@ function AdminGameAnswers() {
               <Form.Select value={game} onChange={(e) => setGame(e.target.value)}>
                 <option value="wordle">Wordle</option>
                 <option value="connections">Connections</option>
+                <option value="phrazle">Phrazle</option>
               </Form.Select>
             </Form.Group>
 
@@ -547,6 +719,36 @@ function AdminGameAnswers() {
                   </Form.Group>
                 ))}
               </>
+            ) : DUAL_PERIOD_ANSWER_GAMES.includes(game) ? (
+              <>
+                <Form.Group className="mb-3">
+                  <Form.Label>Paste From Source (optional - just to fill in the fields below)</Form.Label>
+                  <Form.Control
+                    type="text"
+                    value={phrazlePasteHelper}
+                    onChange={(e) => setPhrazlePasteHelper(e.target.value)}
+                    placeholder={'November 30th, 2026 – Turn the Tables / Hit a Wall'}
+                  />
+                  <Button variant="outline-secondary" size="sm" className="mt-2" onClick={handleFillPhrazleFromPaste}>
+                    Fill In Fields Below From Paste
+                  </Button>
+                </Form.Group>
+
+                <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                  This is what actually gets saved - type directly, or review/edit what the paste above filled in.
+                </p>
+                {PHRAZLE_PERIODS.map((p) => (
+                  <Form.Group className="mb-3" key={p}>
+                    <Form.Label className="fw-bold">{p} Phrase</Form.Label>
+                    <Form.Control
+                      type="text"
+                      value={phrazleFields[p]}
+                      onChange={(e) => setPhrazleFields((prev) => ({ ...prev, [p]: e.target.value }))}
+                      placeholder="e.g. Turn the Tables"
+                    />
+                  </Form.Group>
+                ))}
+              </>
             ) : (
               <Form.Group className="mb-3">
                 <Form.Label>Answer</Form.Label>
@@ -576,6 +778,15 @@ function AdminGameAnswers() {
                 {'November 27, 2026, #1265\n🟨 Yellow Group: TOUCH LIGHTLY: BRUSH, GRAZE, KISS, SKIM\n🟩 Green Group: FEMALE ANIMALS: LEOPARDESS, PEAHEN, QUEEN, VIXEN\n🟦 Blue Group: ENDING IN PARTS OF THE FOOT: CAMISOLE, MISTLETOE, MONARCH, PINWHEEL\n🟪 Purple Group: ASSOCIATED WITH THE COLOR PURPLE: ALICE WALKER, FLOWERY LANGUAGE, PRINCE, ROYALTY'}
               </pre>
             </>
+          ) : DUAL_PERIOD_ANSWER_GAMES.includes(game) ? (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+                For backfilling many dates at once. One line per date, with both periods' phrases together, e.g.
+              </p>
+              <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
+                {'November 30th, 2026 – Turn the Tables / Hit a Wall\nNovember 29th, 2026 – Drawing a Blank / Cry Your Eyes Out'}
+              </pre>
+            </>
           ) : (
             <>
               <p className="text-muted" style={{ fontSize: '0.9rem' }}>
@@ -593,7 +804,9 @@ function AdminGameAnswers() {
                 onChange={(e) => setBulkText(e.target.value)}
                 placeholder={MULTILINE_ANSWER_GAMES.includes(game)
                   ? 'November 27, 2026, #1265\n🟨 Yellow Group: ...'
-                  : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
+                  : DUAL_PERIOD_ANSWER_GAMES.includes(game)
+                    ? 'November 30th, 2026 – Turn the Tables / Hit a Wall'
+                    : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
               />
             </Form.Group>
             <Button type="submit" variant="primary" disabled={bulkSaving}>

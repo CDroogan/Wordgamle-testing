@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, isTaggedPeriodGraceExpired } from '../../../utils/gracePeriod';
 import { formatPhrazleHeader } from '../../../utils/gameShareFormat';
 
 function PhrazleScoreByDate() {
@@ -23,6 +23,12 @@ function PhrazleScoreByDate() {
     // it never shows "No Play" for a period before they started.
     const [firstPlayedDate, setFirstPlayedDate] = useState(null);
     const [firstPlayedPeriod, setFirstPlayedPeriod] = useState(null);
+    // The real answer for the displayed date+period, once entered by the
+    // admin - stays null (and nothing extra is shown) for any period
+    // without one. Stored under game_name "phrazle-am"/"phrazle-pm" - two
+    // independent periods under one calendar date, not one combined
+    // per-day answer, same as every other period-keyed thing in this app.
+    const [answer, setAnswer] = useState(null);
     const containerRef = useRef(null);
 
     const formatDateForBackend = (date) => moment(date).format('YYYY-MM-DD hh:mm A');
@@ -78,10 +84,21 @@ function PhrazleScoreByDate() {
             });
     }, []);
 
+    const fetchAnswerForDate = (dateOnly, periodValue) => {
+        axios.get(`${baseURL}/games/get-answer.php`, {
+            params: { game: `phrazle-${periodValue.toLowerCase()}`, date: dateOnly },
+        })
+            .then((response) => {
+                setAnswer(response.data.status === 'success' ? response.data.answer : null);
+            })
+            .catch(() => setAnswer(null));
+    };
+
     const fetchDataByDate = (date, periodValue) => {
         const timeZone = moment.tz.guess();
         const originalDate = moment.tz(date, "YYYY-MM-DD hh:mm A", timeZone);
         const formattedDate = originalDate.format("YYYY-MM-DDTHH:mm:ss");
+        fetchAnswerForDate(originalDate.format("YYYY-MM-DD"), periodValue);
 
         axios.get(`${baseURL}/games/phrazle/get-score.php`, {
             params: {
@@ -189,6 +206,16 @@ function PhrazleScoreByDate() {
         </Button>
     ));
 
+    // A real result reveals the answer as soon as it's visible here, same
+    // as Wordle/Connections - but a No Play period still has a live
+    // 3-hour grace window of its own (AM's closes same-day at 3pm, PM's
+    // closes next-day at 3am - isTaggedPeriodGraceExpired already knows
+    // Phrazle's own AM/PM shape), so the answer is withheld until that
+    // specific period's window is fully closed, not just "the calendar
+    // day is over."
+    const isNoPlay = statsChart.length === 0 || statsChart.some((item) => item.gamePlayed === 'no');
+    const canRevealAnswer = period && (!isNoPlay || isTaggedPeriodGraceExpired('phrazle', moment(startDate).format('YYYY-MM-DD'), period));
+
     const now = new Date();
     const isAfternoon = now.getHours() >= 12;
 
@@ -279,6 +306,13 @@ function PhrazleScoreByDate() {
                         <h6 className='text-center'>Gamle Score: 8</h6>
                         <p className='text-muted text-center'>No Play</p>
                     </div>
+                )}
+
+                {/* Shown once an answer has been entered for this specific period,
+                    immediately for a real result but only once that period's own
+                    3-hour grace window has fully closed for a No Play. */}
+                {answer && canRevealAnswer && (
+                    <p className='text-center fw-bold my-3' style={{ color: '#330072', fontSize: '1.3rem' }}>{answer}</p>
                 )}
 
                 {firstPlayedDate && (
