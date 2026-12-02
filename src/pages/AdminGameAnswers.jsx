@@ -16,6 +16,13 @@ const CONNECTIONS_COLORS = ['Yellow', 'Green', 'Blue', 'Purple'];
 // nothing in game_answers' design enforces which game names are valid.
 const DUAL_PERIOD_ANSWER_GAMES = ['phrazle'];
 const PHRAZLE_PERIODS = ['AM', 'PM'];
+// Quordle's answer is 4 separate words, one per quadrant - not a single
+// value like Wordle, but also not multiple categories like Connections.
+// Stored as one comma-separated string (see quordleAnswerFormat.js on the
+// display side), built here from 4 individual word fields labeled by
+// their position in the 2x2 grid, matching the display order.
+const WORD_GRID_ANSWER_GAMES = ['quordle'];
+const QUORDLE_POSITIONS = ['Top Left', 'Top Right', 'Bottom Left', 'Bottom Right'];
 
 // The real text copied from a source site has no emoji square at all -
 // just e.g. "Yellow Group: SELL: HAWK, MOVE, PEDDLE, VEND" per line, one
@@ -71,6 +78,75 @@ function parsePhrazleLine(line) {
   const parsedDate = moment(dateText, ['MMMM D YYYY', 'MMM D YYYY', 'YYYY-MM-DD', 'M/D/YYYY'], true);
   if (!parsedDate.isValid()) return null;
   return { date: parsedDate.format('YYYY-MM-DD'), amPhrase: amPhrase.trim(), pmPhrase: pmPhrase.trim() };
+}
+
+// Quordle's source list isn't one line per date like Phrazle's - it's a
+// block per date: a date line (e.g. "Dec 1, 2026"), a "Daily #N" line,
+// then the 4 words one per line. Handles both one block (the single-entry
+// paste helper) and many in sequence (Bulk Import), and also the plain
+// "YYYY-MM-DD word1, word2, word3, word4" single line Export produces, so
+// Export output can be pasted straight back into Bulk Import. The site's
+// own "Daily #N" doesn't match this app's real Quordle game number
+// (confirmed separately against the epoch math), so it's skipped rather
+// than cross-checked - only the date itself is validated.
+function parseQuordleBlockText(text) {
+  const entries = [];
+  const badLines = [];
+  let current = null;
+
+  const flushIncomplete = () => {
+    if (current && current.words.length > 0 && current.words.length < 4) {
+      badLines.push(`${current.date} (only ${current.words.length} word(s) found)`);
+    }
+    current = null;
+  };
+
+  (text || '').split('\n').forEach((rawLine) => {
+    const line = rawLine.trim();
+    if (!line) return;
+
+    const combinedMatch = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/);
+    if (combinedMatch) {
+      flushIncomplete();
+      const words = combinedMatch[2].split(',').map((w) => w.trim()).filter(Boolean);
+      if (words.length === 4) {
+        entries.push({ date: combinedMatch[1], words: words.map((w) => w.toUpperCase()) });
+      } else {
+        badLines.push(line);
+      }
+      return;
+    }
+
+    if (/^Daily\s*#?\d+\s*$/i.test(line)) {
+      return;
+    }
+
+    const parsedDate = moment(line, ['MMMM D, YYYY', 'MMM D, YYYY', 'M/D/YYYY'], true);
+    if (parsedDate.isValid()) {
+      flushIncomplete();
+      current = { date: parsedDate.format('YYYY-MM-DD'), words: [] };
+      return;
+    }
+
+    if (!current) {
+      badLines.push(line);
+      return;
+    }
+
+    if (current.words.length >= 4) {
+      badLines.push(line);
+      return;
+    }
+
+    current.words.push(line.toUpperCase());
+    if (current.words.length === 4) {
+      entries.push({ date: current.date, words: current.words });
+      current = null;
+    }
+  });
+  flushIncomplete();
+
+  return { entries, badLines };
 }
 
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
@@ -135,6 +211,28 @@ function AdminGameAnswers() {
       return;
     }
     setPhrazleFields({ AM: parsed.amPhrase, PM: parsed.pmPhrase });
+    toast.success('Filled in - review each field below, then Save.');
+  };
+
+  // Quordle's single-entry fields: one word per quadrant position (same
+  // paste-is-just-a-convenience principle as Connections/Phrazle).
+  const emptyQuordleFields = () => Object.fromEntries(QUORDLE_POSITIONS.map((p) => [p, '']));
+  const [quordleFields, setQuordleFields] = useState(emptyQuordleFields);
+  const [quordlePasteHelper, setQuordlePasteHelper] = useState('');
+
+  const handleFillQuordleFromPaste = () => {
+    const { entries, badLines } = parseQuordleBlockText(quordlePasteHelper);
+    if (entries.length !== 1 || badLines.length > 0) {
+      toast.error('Couldn\'t read that as one date\'s 4 words - expected a date line (the "Daily #N" line is fine too, it\'s ignored), then the 4 words, one per line.');
+      return;
+    }
+    const [{ date: parsedDate, words }] = entries;
+    const selectedDateStr = moment(date).format('YYYY-MM-DD');
+    if (parsedDate !== selectedDateStr) {
+      toast.error(`This paste is for ${moment(parsedDate).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
+      return;
+    }
+    setQuordleFields(Object.fromEntries(QUORDLE_POSITIONS.map((p, i) => [p, words[i]])));
     toast.success('Filled in - review each field below, then Save.');
   };
 
@@ -371,11 +469,19 @@ function AdminGameAnswers() {
       .join('\n');
   };
 
+  // Builds the one comma-separated string that's actually stored, from
+  // the 4 structured word fields - same "always this shape" principle as
+  // Connections above.
+  const buildQuordleAnswerText = () => {
+    return QUORDLE_POSITIONS.map((p) => quordleFields[p].trim().toUpperCase()).join(', ');
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     const isMultiline = MULTILINE_ANSWER_GAMES.includes(game);
     const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
+    const isWordGrid = WORD_GRID_ANSWER_GAMES.includes(game);
     const selectedDateStr = moment(date).format('YYYY-MM-DD');
 
     if (isMultiline) {
@@ -402,6 +508,22 @@ function AdminGameAnswers() {
         const parsed = parsePhrazleLine(pastedLine);
         if (parsed && parsed.date !== selectedDateStr) {
           toast.error(`The pasted line above is for ${moment(parsed.date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
+          return;
+        }
+      }
+    } else if (isWordGrid) {
+      const incomplete = QUORDLE_POSITIONS.some((p) => !quordleFields[p].trim());
+      if (incomplete) {
+        toast.error('Please fill in all 4 words.');
+        return;
+      }
+      // Same re-check as Connections above, in case the Date field or the
+      // paste box changed after "Fill In Fields" was clicked.
+      const pastedBlock = quordlePasteHelper.trim();
+      if (pastedBlock) {
+        const { entries } = parseQuordleBlockText(pastedBlock);
+        if (entries.length === 1 && entries[0].date !== selectedDateStr) {
+          toast.error(`The pasted text above is for ${moment(entries[0].date).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
           return;
         }
       }
@@ -441,7 +563,7 @@ function AdminGameAnswers() {
           toast.error(`Failed to save the ${periodsToSave[failedIndex]} answer: ${results[failedIndex].data.message || 'unknown error'}`);
         }
       } else {
-        const answerToSave = isMultiline ? buildConnectionsAnswerText() : answer.trim();
+        const answerToSave = isMultiline ? buildConnectionsAnswerText() : isWordGrid ? buildQuordleAnswerText() : answer.trim();
         const res = await Axios.post(`${baseURL}/games/set-answer.php`, {
           user_id: userId,
           game,
@@ -454,6 +576,9 @@ function AdminGameAnswers() {
           if (isMultiline) {
             setConnectionsFields(emptyConnectionsFields());
             setConnectionsPasteHelper('');
+          } else if (isWordGrid) {
+            setQuordleFields(emptyQuordleFields());
+            setQuordlePasteHelper('');
           } else {
             setAnswer('');
           }
@@ -588,6 +713,36 @@ function AdminGameAnswers() {
   const handleBulkSubmit = async (e) => {
     e.preventDefault();
     const isDualPeriod = DUAL_PERIOD_ANSWER_GAMES.includes(game);
+    const isWordGrid = WORD_GRID_ANSWER_GAMES.includes(game);
+
+    if (isWordGrid) {
+      const { entries: parsedEntries, badLines } = parseQuordleBlockText(bulkText);
+      if (badLines.length > 0) {
+        toast.error(`Couldn't read ${badLines.length} line(s) - fix or remove them and try again: ${badLines.slice(0, 3).join(' | ')}`);
+        return;
+      }
+      if (parsedEntries.length === 0) {
+        toast.error('Paste at least one date.');
+        return;
+      }
+
+      setBulkSaving(true);
+      try {
+        const entries = parsedEntries.map((e2) => ({ date: e2.date, answer: e2.words.join(', ') }));
+        const res = await Axios.post(`${baseURL}/games/set-answers-bulk.php`, { user_id: userId, game, entries });
+        if (res.data.status === 'success') {
+          toast.success(`Saved ${res.data.saved} answer(s).`);
+          setBulkText('');
+        } else {
+          toast.error(res.data.message || 'Failed to save answers.');
+        }
+      } catch (err) {
+        toast.error(err.response?.data?.message || 'Failed to save answers.');
+      } finally {
+        setBulkSaving(false);
+      }
+      return;
+    }
 
     if (isDualPeriod) {
       const { amEntries, pmEntries, badLines } = parseBulkPhrazleText(bulkText);
@@ -666,6 +821,7 @@ function AdminGameAnswers() {
                 <option value="wordle">Wordle</option>
                 <option value="connections">Connections</option>
                 <option value="phrazle">Phrazle</option>
+                <option value="quordle">Quordle</option>
               </Form.Select>
             </Form.Group>
 
@@ -758,6 +914,41 @@ function AdminGameAnswers() {
                   </Form.Group>
                 ))}
               </>
+            ) : WORD_GRID_ANSWER_GAMES.includes(game) ? (
+              <>
+                <Form.Group className="mb-3">
+                  <Form.Label>Paste From Source (optional - just to fill in the fields below)</Form.Label>
+                  <Form.Control
+                    as="textarea"
+                    rows={6}
+                    value={quordlePasteHelper}
+                    onChange={(e) => setQuordlePasteHelper(e.target.value)}
+                    placeholder={'Paste exactly as copied from the source site, e.g.\nDec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY'}
+                  />
+                  <Button variant="outline-secondary" size="sm" className="mt-2" onClick={handleFillQuordleFromPaste}>
+                    Fill In Fields Below From Paste
+                  </Button>
+                </Form.Group>
+
+                <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                  This is what actually gets saved - type directly, or review/edit what the paste above filled in.
+                </p>
+                <Row>
+                  {QUORDLE_POSITIONS.map((p) => (
+                    <Col xs={6} key={p}>
+                      <Form.Group className="mb-3">
+                        <Form.Label className="fw-bold">{p}</Form.Label>
+                        <Form.Control
+                          type="text"
+                          value={quordleFields[p]}
+                          onChange={(e) => setQuordleFields((prev) => ({ ...prev, [p]: e.target.value.toUpperCase() }))}
+                          placeholder="e.g. MUSES"
+                        />
+                      </Form.Group>
+                    </Col>
+                  ))}
+                </Row>
+              </>
             ) : (
               <Form.Group className="mb-3">
                 <Form.Label>Answer</Form.Label>
@@ -796,6 +987,15 @@ function AdminGameAnswers() {
                 {'November 30th, 2026 – Turn the Tables / Hit a Wall\nNovember 29th, 2026 – Drawing a Blank / Cry Your Eyes Out'}
               </pre>
             </>
+          ) : WORD_GRID_ANSWER_GAMES.includes(game) ? (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.9rem' }}>
+                For backfilling many dates at once. Paste directly from the source site - a date line, then that day's "Daily #N" line (ignored - it doesn't match this app's real Quordle numbering) and 4 word lines, repeated per date:
+              </p>
+              <pre className="bg-light p-2 rounded" style={{ fontSize: '0.85rem', whiteSpace: 'pre-wrap' }}>
+                {'Dec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY\nNov 30, 2026\nDaily #334\nGRIPE\nSOLID\nSHAME\nCRUEL'}
+              </pre>
+            </>
           ) : (
             <>
               <p className="text-muted" style={{ fontSize: '0.9rem' }}>
@@ -815,7 +1015,9 @@ function AdminGameAnswers() {
                   ? 'November 27, 2026, #1265\n🟨 Yellow Group: ...'
                   : DUAL_PERIOD_ANSWER_GAMES.includes(game)
                     ? 'November 30th, 2026 – Turn the Tables / Hit a Wall'
-                    : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
+                    : WORD_GRID_ANSWER_GAMES.includes(game)
+                      ? 'Dec 1, 2026\nDaily #335\nMUSES\nSINEW\nSCOFF\nSTONY'
+                      : '2026-11-27 SHEAF\n2026-11-28 WOOZY'}
               />
             </Form.Group>
             <Button type="submit" variant="primary" disabled={bulkSaving}>
