@@ -34,6 +34,22 @@ function parsePastedConnectionsIntoFields(raw) {
   return byColor;
 }
 
+// The source site's own text always starts with a date header, e.g.
+// "November 29, 2026, #1267" - reading it back out lets a mismatch
+// against the Date field above get caught automatically, instead of
+// relying on remembering to keep the two in sync by hand (which is
+// exactly how November 29's answer ended up saved under November 30).
+function extractConnectionsHeaderDate(raw) {
+  const lines = (raw || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  for (const line of lines) {
+    const m = line.match(/^(.+?),\s*#(\d+)\s*$/);
+    if (!m) continue;
+    const parsedDate = moment(m[1].trim(), ['MMMM D, YYYY', 'MMM D, YYYY', 'YYYY-MM-DD', 'M/D/YYYY'], true);
+    if (parsedDate.isValid()) return parsedDate.format('YYYY-MM-DD');
+  }
+  return null;
+}
+
 // Admin-only (gated by AdminRoute in App.jsx) - lets Cassandra type in
 // each day's real answer by hand once that game period is over. Starting
 // with Wordle; the Game dropdown is ready for more games later.
@@ -57,6 +73,13 @@ function AdminGameAnswers() {
   const [connectionsPasteHelper, setConnectionsPasteHelper] = useState('');
 
   const handleFillFromPaste = () => {
+    const headerDate = extractConnectionsHeaderDate(connectionsPasteHelper);
+    const selectedDateStr = moment(date).format('YYYY-MM-DD');
+    if (headerDate && headerDate !== selectedDateStr) {
+      toast.error(`This paste is for ${moment(headerDate).format('MMMM D, YYYY')}, but the Date field above is set to ${moment(date).format('MMMM D, YYYY')}. Fix one or the other before filling in.`);
+      return;
+    }
+
     const byColor = parsePastedConnectionsIntoFields(connectionsPasteHelper);
     if (Object.keys(byColor).length === 0) {
       toast.error("Couldn't find any recognizable color lines in that paste.");
@@ -275,6 +298,15 @@ function AdminGameAnswers() {
       const incomplete = CONNECTIONS_COLORS.some((c) => !connectionsFields[c].category.trim() || !connectionsFields[c].words.trim());
       if (incomplete) {
         toast.error('Please fill in the category and words for all 4 colors.');
+        return;
+      }
+      // Catches the Date field having been changed (or the paste box
+      // edited) after "Fill In Fields" was clicked, without needing to
+      // re-click it - same check, just re-run right before saving too.
+      const headerDate = extractConnectionsHeaderDate(connectionsPasteHelper);
+      const selectedDateStr = moment(date).format('YYYY-MM-DD');
+      if (headerDate && headerDate !== selectedDateStr) {
+        toast.error(`The pasted text above is for ${moment(headerDate).format('MMMM D, YYYY')}, but you're about to save under ${moment(date).format('MMMM D, YYYY')}. Fix one before saving.`);
         return;
       }
     } else if (!answer.trim()) {
