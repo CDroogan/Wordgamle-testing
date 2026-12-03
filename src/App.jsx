@@ -43,8 +43,10 @@ import RulesPage from './pages/RulesPage';
 import GameTips from './pages/GameTips';
 import GamesPage from './pages/GamesPage';
 import { LeaderboardProvider } from "./context/LeaderboardContext";
+import useScrollRestoration from './hooks/useScrollRestoration';
 
 function App() {
+  useScrollRestoration();
   return (
     <Layout>
       <LeaderboardProvider>
