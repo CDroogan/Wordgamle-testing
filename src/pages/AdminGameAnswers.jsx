@@ -381,20 +381,50 @@ function AdminGameAnswers() {
   // missing entirely. See correct-score.php. Any real account can be
   // corrected (see list-correctable-accounts.php for why this list isn't
   // hard-coded the way repair-misdated-scores.php's is).
+  // Mobile browsers can silently discard and reload this page if it's
+  // backgrounded for even a few seconds (switching over to the NYT app to
+  // find a score, then back) - not something this site's code triggers,
+  // but it does wipe React state when it happens. Keeping these 3 fields
+  // in sessionStorage means a surprise reload brings them right back
+  // instead of losing the in-progress entry.
+  const CORRECT_SCORE_STORAGE_KEYS = {
+    email: 'adminCorrectScore_email',
+    date: 'adminCorrectScore_date',
+    pastedScore: 'adminCorrectScore_pastedScore',
+  };
+
   const [accounts, setAccounts] = useState([]);
-  const [correctEmail, setCorrectEmail] = useState('');
-  const [correctDate, setCorrectDate] = useState(new Date());
-  const [pastedScore, setPastedScore] = useState('');
+  const [correctEmail, setCorrectEmail] = useState(() => sessionStorage.getItem(CORRECT_SCORE_STORAGE_KEYS.email) || '');
+  const [correctDate, setCorrectDate] = useState(() => {
+    const saved = sessionStorage.getItem(CORRECT_SCORE_STORAGE_KEYS.date);
+    return saved ? new Date(saved) : new Date();
+  });
+  const [pastedScore, setPastedScore] = useState(() => sessionStorage.getItem(CORRECT_SCORE_STORAGE_KEYS.pastedScore) || '');
   const [correcting, setCorrecting] = useState(false);
+
+  useEffect(() => {
+    if (correctEmail) sessionStorage.setItem(CORRECT_SCORE_STORAGE_KEYS.email, correctEmail);
+    else sessionStorage.removeItem(CORRECT_SCORE_STORAGE_KEYS.email);
+  }, [correctEmail]);
+
+  useEffect(() => {
+    sessionStorage.setItem(CORRECT_SCORE_STORAGE_KEYS.date, correctDate.toISOString());
+  }, [correctDate]);
+
+  useEffect(() => {
+    if (pastedScore) sessionStorage.setItem(CORRECT_SCORE_STORAGE_KEYS.pastedScore, pastedScore);
+    else sessionStorage.removeItem(CORRECT_SCORE_STORAGE_KEYS.pastedScore);
+  }, [pastedScore]);
 
   useEffect(() => {
     Axios.get(`${baseURL}/games/wordle/list-correctable-accounts.php`, { params: { user_id: userId } })
       .then((res) => {
         if (res.data.status === 'success') {
           setAccounts(res.data.accounts);
-          if (res.data.accounts.length > 0) {
-            setCorrectEmail(res.data.accounts[0].email);
-          }
+          // Deliberately NOT auto-selecting the first account here - this
+          // dropdown starts blank until someone actually picks a name, so
+          // a correction can never go to the wrong account just because
+          // nobody noticed which one was pre-selected.
         }
       })
       .catch(() => {
@@ -404,6 +434,10 @@ function AdminGameAnswers() {
 
   const handleCorrectScore = async (e) => {
     e.preventDefault();
+    if (!correctEmail) {
+      toast.error('Choose an account first.');
+      return;
+    }
     if (!pastedScore.trim()) {
       toast.error('Paste the real NYT share text first.');
       return;
@@ -1250,6 +1284,7 @@ function AdminGameAnswers() {
             <Form.Group className="mb-3">
               <Form.Label>Account</Form.Label>
               <Form.Select value={correctEmail} onChange={(e) => setCorrectEmail(e.target.value)}>
+                <option value="">Select an account...</option>
                 {accounts.map((acct) => (
                   <option key={acct.email} value={acct.email}>{acct.email} ({acct.username})</option>
                 ))}
