@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump, isTaggedPeriodGraceExpired } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, isTaggedPeriodGraceExpired, savePersistedGoToDate, getPersistedGoToDate, savePersistedGoToPeriod, getPersistedGoToPeriod } from '../../../utils/gracePeriod';
 import { formatPhrazleHeader } from '../../../utils/gameShareFormat';
 
 function PhrazleScoreByDate() {
@@ -44,10 +44,21 @@ function PhrazleScoreByDate() {
         let priorPeriod = 'AM';
         let defaultDate = new Date(); // today's date
 
+        // A surprise reload (mobile browsers can discard a backgrounded
+        // tab, independent of anything this app does) would otherwise
+        // always land back on this same default - restore whatever
+        // date/period was actually being viewed instead, unless a grace
+        // jump (a just-made paste) takes priority.
+        const persistedDate = getPersistedGoToDate('phrazle');
+        const persistedPeriod = getPersistedGoToPeriod('phrazle');
+
         if (graceJump) {
             const [datePart, periodPart] = graceJump.split('_');
             defaultDate = moment(datePart, 'YYYY-MM-DD').toDate();
             priorPeriod = periodPart;
+        } else if (persistedDate && persistedPeriod) {
+            defaultDate = persistedDate;
+            priorPeriod = persistedPeriod;
         } else {
             const currentHour = new Date().getHours();
             if (currentHour < 12) {
@@ -130,6 +141,14 @@ function PhrazleScoreByDate() {
     //     const formattedDate = formatDateForBackend(startDate);
     //     fetchDataByDate(formattedDate, period);
     // }, [startDate, period]);
+
+    useEffect(() => {
+        savePersistedGoToDate('phrazle', startDate);
+    }, [startDate]);
+
+    useEffect(() => {
+        if (period) savePersistedGoToPeriod('phrazle', period);
+    }, [period]);
 
     const handleDateChange = (date) => {
         const newPeriod = 'AM';

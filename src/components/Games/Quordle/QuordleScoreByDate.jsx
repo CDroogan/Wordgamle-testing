@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump, isTaggedPeriodGraceExpired } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, isTaggedPeriodGraceExpired, savePersistedGoToDate, getPersistedGoToDate } from '../../../utils/gracePeriod';
 import { formatQuordleHeader } from '../../../utils/gameShareFormat';
 import { parseQuordleAnswer } from '../../../utils/quordleAnswerFormat';
 
@@ -18,7 +18,7 @@ function QuordleScoreByDate() {
     const [statsChart, setStatsChart] = useState([]);
     const [dataFetched, setDataFetched] = useState(false);
     const [dataFetchedError, setFetchedError] = useState(false);
-    const [startDate, setStartDate] = useState(new Date(new Date().setDate(new Date().getDate() - 1)));
+    const [startDate, setStartDate] = useState(() => getPersistedGoToDate('quordle') || new Date(new Date().setDate(new Date().getDate() - 1)));
     // The date of this user's first-ever Quordle result - stays blank until
     // they've played, and bounds how far back "Go To Date" can go so it
     // never shows "No Play" for a date before they started.
@@ -37,6 +37,10 @@ function QuordleScoreByDate() {
         const formattedDate = formatDateForBackend(date);
         fetchDataByDate(formattedDate);  // Trigger data fetching after date selection
     };
+
+    useEffect(() => {
+        savePersistedGoToDate('quordle', startDate);
+    }, [startDate]);
 
     useEffect(() => {
         // A grace-period submission just made from the Paste Result modal

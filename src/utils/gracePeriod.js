@@ -154,6 +154,52 @@ export function consumeGracePeriodJump(gameKey) {
   }
 }
 
+// --- "Go To Date" persisted position ---
+//
+// Mobile browsers can silently discard and reload a backgrounded tab (not
+// something this app triggers - confirmed its own PWA update-check code
+// never fires on tab visibility), which wipes React state and sends "Go
+// To Date" back to its default (yesterday, top of page) even if the
+// Gamler was sitting on some other date. Persisting the viewed date (and,
+// for Phrazle, its AM/PM period) here means a surprise reload restores
+// the same spot instead.
+const GOTO_DATE_KEY_PREFIX = 'wordgamle_goto_date_';
+const GOTO_PERIOD_KEY_PREFIX = 'wordgamle_goto_period_';
+
+export function savePersistedGoToDate(gameKey, date) {
+  try {
+    sessionStorage.setItem(GOTO_DATE_KEY_PREFIX + gameKey, date.toISOString());
+  } catch (e) {
+    // sessionStorage unavailable (private browsing, etc.) - the page just
+    // won't remember the date across a surprise reload.
+  }
+}
+
+export function getPersistedGoToDate(gameKey) {
+  try {
+    const value = sessionStorage.getItem(GOTO_DATE_KEY_PREFIX + gameKey);
+    return value ? new Date(value) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+export function savePersistedGoToPeriod(gameKey, period) {
+  try {
+    sessionStorage.setItem(GOTO_PERIOD_KEY_PREFIX + gameKey, period);
+  } catch (e) {
+    // See savePersistedGoToDate above.
+  }
+}
+
+export function getPersistedGoToPeriod(gameKey) {
+  try {
+    return sessionStorage.getItem(GOTO_PERIOD_KEY_PREFIX + gameKey);
+  } catch (e) {
+    return null;
+  }
+}
+
 // --- Spoiler Alert (GameFeed) ---
 
 export const GAME_DISPLAY_NAMES = {
