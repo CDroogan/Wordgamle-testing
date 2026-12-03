@@ -41,30 +41,42 @@ function PhrazleScoreByDate() {
         // result they just pasted. Stored as "YYYY-MM-DD_AM"/"..._PM".
         const graceJump = consumeGracePeriodJump('phrazle');
 
+        // The correct "prior period" default, computed fresh every time -
+        // needed up front now as the yardstick a persisted position gets
+        // checked against below, not just as a last-resort fallback.
         let priorPeriod = 'AM';
         let defaultDate = new Date(); // today's date
-
-        // A surprise reload (mobile browsers can discard a backgrounded
-        // tab, independent of anything this app does) would otherwise
-        // always land back on this same default - restore whatever
-        // date/period was actually being viewed instead, unless a grace
-        // jump (a just-made paste) takes priority.
-        const persistedDate = getPersistedGoToDate('phrazle');
-        const persistedPeriod = getPersistedGoToPeriod('phrazle');
+        const currentHour = new Date().getHours();
+        if (currentHour < 12) {
+            // If it's currently AM, the prior period is yesterday PM
+            priorPeriod = 'PM';
+            defaultDate.setDate(defaultDate.getDate() - 1); // move to yesterday
+        }
 
         if (graceJump) {
             const [datePart, periodPart] = graceJump.split('_');
             defaultDate = moment(datePart, 'YYYY-MM-DD').toDate();
             priorPeriod = periodPart;
-        } else if (persistedDate && persistedPeriod) {
-            defaultDate = persistedDate;
-            priorPeriod = persistedPeriod;
         } else {
-            const currentHour = new Date().getHours();
-            if (currentHour < 12) {
-                // If it's currently AM, go to yesterday PM
-                priorPeriod = 'PM';
-                defaultDate.setDate(defaultDate.getDate() - 1); // move to yesterday
+            // A surprise reload (mobile browsers can discard a
+            // backgrounded tab, independent of anything this app does)
+            // would otherwise always land back on the fresh default above
+            // - restore whatever date/period was actually being browsed
+            // instead, but ONLY if that's at or before the fresh default,
+            // never ahead of it. Without that check, a stale "today's
+            // still-in-progress period" left over from an earlier visit
+            // this same browser session (e.g. once forward-navigated to
+            // late last night, before midnight rolled over) would keep
+            // overriding the correct prior-period default from then on,
+            // which is exactly the bug this guards against.
+            const persistedDate = getPersistedGoToDate('phrazle');
+            const persistedPeriod = getPersistedGoToPeriod('phrazle');
+            if (persistedDate && persistedPeriod) {
+                const toTimestamp = (d, p) => moment(d).startOf('day').add(p === 'PM' ? 12 : 0, 'hours').valueOf();
+                if (toTimestamp(persistedDate, persistedPeriod) <= toTimestamp(defaultDate, priorPeriod)) {
+                    defaultDate = persistedDate;
+                    priorPeriod = persistedPeriod;
+                }
             }
         }
 
