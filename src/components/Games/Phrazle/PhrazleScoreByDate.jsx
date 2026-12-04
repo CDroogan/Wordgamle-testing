@@ -9,6 +9,27 @@ import dayjs from "dayjs";
 import { consumeGracePeriodJump, isTaggedPeriodGraceExpired, savePersistedGoToDate, getPersistedGoToDate, savePersistedGoToPeriod, getPersistedGoToPeriod } from '../../../utils/gracePeriod';
 import { formatPhrazleHeader } from '../../../utils/gameShareFormat';
 
+// The latest period "Go To Date" may ever show right now - the one
+// source of truth both the initial default AND the forward-navigation
+// ceiling check against, so they can never disagree the way they used
+// to: forward navigation used to block based on whether the VIEWED date
+// was "today," not whether the TARGET period was today's still-in-
+// progress one, which let it reach into the currently-active period a
+// step early whenever the viewed period was from a prior day.
+function getLatestReachablePhrazlePeriod(now = new Date()) {
+    let period = 'AM';
+    const date = new Date(now);
+    if (now.getHours() < 12) {
+        period = 'PM';
+        date.setDate(date.getDate() - 1);
+    }
+    return { date, period };
+}
+
+function phrazlePeriodTimestamp(date, period) {
+    return moment(date).startOf('day').add(period === 'PM' ? 12 : 0, 'hours').valueOf();
+}
+
 function PhrazleScoreByDate() {
     const baseURL = import.meta.env.VITE_BASE_URL;
     const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth'));
@@ -44,14 +65,9 @@ function PhrazleScoreByDate() {
         // The correct "prior period" default, computed fresh every time -
         // needed up front now as the yardstick a persisted position gets
         // checked against below, not just as a last-resort fallback.
-        let priorPeriod = 'AM';
-        let defaultDate = new Date(); // today's date
-        const currentHour = new Date().getHours();
-        if (currentHour < 12) {
-            // If it's currently AM, the prior period is yesterday PM
-            priorPeriod = 'PM';
-            defaultDate.setDate(defaultDate.getDate() - 1); // move to yesterday
-        }
+        const freshDefault = getLatestReachablePhrazlePeriod();
+        let priorPeriod = freshDefault.period;
+        let defaultDate = freshDefault.date;
 
         if (graceJump) {
             const [datePart, periodPart] = graceJump.split('_');
@@ -72,8 +88,7 @@ function PhrazleScoreByDate() {
             const persistedDate = getPersistedGoToDate('phrazle');
             const persistedPeriod = getPersistedGoToPeriod('phrazle');
             if (persistedDate && persistedPeriod) {
-                const toTimestamp = (d, p) => moment(d).startOf('day').add(p === 'PM' ? 12 : 0, 'hours').valueOf();
-                if (toTimestamp(persistedDate, persistedPeriod) <= toTimestamp(defaultDate, priorPeriod)) {
+                if (phrazlePeriodTimestamp(persistedDate, persistedPeriod) <= phrazlePeriodTimestamp(defaultDate, priorPeriod)) {
                     defaultDate = persistedDate;
                     priorPeriod = persistedPeriod;
                 }
@@ -197,32 +212,25 @@ function PhrazleScoreByDate() {
     };
     
    const goToNextPeriod = () => {
-       const now = dayjs();
-       const today = now.startOf('day');
-       const currentHour = now.hour();
-        const isToday = dayjs(startDate).isSame(today, 'day');
+       // Figure out the target period first, then check it against the
+       // one ceiling both this and the mount default agree on - rather
+       // than two separately-coded branches each guessing their own
+       // "is this too far forward" condition, which is exactly how this
+       // used to let a step from yesterday PM reach into today's still-
+       // in-progress AM (it only checked whether the VIEWED date was
+       // today, not whether the TARGET period was today's active one).
+       const nextPeriod = period === 'AM' ? 'PM' : 'AM';
+       const nextDate = period === 'AM' ? startDate : dayjs(startDate).add(1, 'day').toDate();
 
-            if (period === 'AM') {
-                if (isToday && currentHour < 12) {
-                    // Before 12 PM today → block PM
-                    return;
-                }
+       const ceiling = getLatestReachablePhrazlePeriod();
+       if (phrazlePeriodTimestamp(nextDate, nextPeriod) > phrazlePeriodTimestamp(ceiling.date, ceiling.period)) {
+           return; // would move into the currently-active (or a future) period
+       }
 
-                // Move from AM to PM (same date)
-                const formattedDate = formatDateForBackend(startDate);
-                fetchDataByDate(formattedDate, 'PM');
-                setPeriod('PM');
-            } else {
-                // Trying to move past today — block it
-                if (isToday) return;
-
-                // Move to next day AM
-                const nextDate = dayjs(startDate).add(1, 'day');
-                const formattedDate = formatDateForBackend(nextDate.toDate());
-                fetchDataByDate(formattedDate, 'AM');
-                setStartDate(nextDate.toDate());
-                setPeriod('AM');
-            }
+       const formattedDate = formatDateForBackend(nextDate);
+       fetchDataByDate(formattedDate, nextPeriod);
+       setStartDate(nextDate);
+       setPeriod(nextPeriod);
    };
 
     const splitIntoRows = (text) => {
