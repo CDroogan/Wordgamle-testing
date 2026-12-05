@@ -32,7 +32,14 @@ self.addEventListener('push', (event) => {
     const options = {
         body: data.body || '',
         icon: '/pwa-192x192.png',
-        badge: '/pwa-192x192.png',
+        // Android renders the status bar's small icon as a plain white
+        // silhouette using only this image's alpha channel - pwa-192x192.png
+        // is fully opaque everywhere (including its white background), so
+        // Android had nothing but a solid filled square to draw, which
+        // showed up as a blank white box instead of the logo's shape.
+        // badge-icon-192x192.png is the same logo with everything outside
+        // its ink made transparent instead.
+        badge: '/badge-icon-192x192.png',
         data: { url: data.url || '/' },
     };
 
