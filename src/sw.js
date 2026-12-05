@@ -1,0 +1,61 @@
+import { precacheAndRoute } from 'workbox-precaching';
+import { clientsClaim } from 'workbox-core';
+
+// Everything the old generateSW setup did automatically (precaching the
+// build's own static assets so a deploy takes effect for an already-open
+// tab - see main.jsx's registerSW/onNeedRefresh) still happens here;
+// injectManifest just means this file is now hand-written instead of
+// fully auto-generated, so a push event handler can be added below -
+// generateSW has no way to add custom runtime logic like that at all.
+// Unlike generateSW, injectManifest doesn't add these two calls on its
+// own - skip the usual wait for every other tab to close, and take
+// control of already-open pages immediately, same as before.
+self.skipWaiting();
+clientsClaim();
+
+precacheAndRoute(self.__WB_MANIFEST);
+
+// A push message never carries anything to look at by itself - it's
+// just the trigger; the actual title/body/link ride along in the
+// payload the server sent (see push/_push_helpers.php's
+// push_send_to_user), which this turns into the notification the
+// Gamler actually sees.
+self.addEventListener('push', (event) => {
+    let data = {};
+    try {
+        data = event.data ? event.data.json() : {};
+    } catch (e) {
+        data = {};
+    }
+
+    const title = data.title || 'WordGAMLE';
+    const options = {
+        body: data.body || '',
+        icon: '/pwa-192x192.png',
+        badge: '/pwa-192x192.png',
+        data: { url: data.url || '/' },
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Tapping the notification should bring an already-open WordGAMLE tab to
+// the front rather than opening a duplicate one, and only open a new tab
+// if there's genuinely none open.
+self.addEventListener('notificationclick', (event) => {
+    event.notification.close();
+    const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+
+    event.waitUntil(
+        self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+            for (const client of clientList) {
+                if (client.url.includes(targetUrl) && 'focus' in client) {
+                    return client.focus();
+                }
+            }
+            if (self.clients.openWindow) {
+                return self.clients.openWindow(targetUrl);
+            }
+        })
+    );
+});

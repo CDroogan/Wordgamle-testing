@@ -236,6 +236,9 @@ const handleInviteFriends = () => shareInviteFriends({
             <Link to="/admin-game-answers" title="Game Answers" style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--wordgamle-accent)' }}>
               Answers
             </Link>
+            <Link to="/admin-push-test" title="Push Notifications Test" style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--wordgamle-accent)' }}>
+              Push
+            </Link>
             </>
           )}
       <Navbar expand="lg" expanded={expanded} onToggle={setExpanded}>

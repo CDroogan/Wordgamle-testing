@@ -13,23 +13,27 @@ export default defineConfig({
       // main.jsx, which forces that reload instead of leaving a stale
       // version cached until the person happens to fully close the tab.
       registerType: 'autoUpdate',
-      workbox: {
+      // injectManifest (a hand-written src/sw.js, precache list injected
+      // into it at build time) instead of generateSW (a fully
+      // auto-generated one) - generateSW has no way to add a push event
+      // handler at all, and that handler is the entire point now.
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.js',
+      injectManifest: {
         // Activate a new service worker (and hand it control of open
         // pages) immediately rather than waiting for every tab to close -
         // paired with onNeedRefresh's reload, this is what keeps a deploy
         // from silently going stale on someone's device.
-        skipWaiting: true,
-        clientsClaim: true,
-        cleanupOutdatedCaches: true,
+        swSrc: 'src/sw.js',
+        rollupFormat: 'iife',
         // The app's main JS bundle is already over workbox's 2 MiB default
         // precache limit (a pre-existing bundle-size issue, not something
         // introduced here) - raised so precaching doesn't just skip it.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
-        // No runtimeCaching rules on purpose: only this build's own static
-        // assets (JS/CSS/images) are precached. API calls to the PHP
-        // backend are never intercepted or cached by the service worker,
-        // so game data/leaderboards can't go stale the way the site
-        // itself briefly did during testing.
+      },
+      devOptions: {
+        enabled: false,
       },
       manifest: {
         name: 'WordGAMLE',

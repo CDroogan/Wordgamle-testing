@@ -1,0 +1,68 @@
+import axios from 'axios';
+
+// Whether THIS visit could possibly receive a push at all - not "has
+// this Gamler ever enabled it," just "does the browser support the
+// pieces this needs, right now." On iPhone this is false unless the
+// site is both on iOS 16.4+ AND currently running standalone (launched
+// from the Home Screen icon, not a regular Safari tab) - both have to
+// be true, and this single check already captures both, since Safari
+// simply doesn't expose PushManager at all outside that combination.
+export function isPushSupported() {
+    return (
+        typeof window !== 'undefined' &&
+        'serviceWorker' in navigator &&
+        'PushManager' in window &&
+        'Notification' in window
+    );
+}
+
+// pushManager.subscribe() needs the VAPID public key as a raw byte
+// array, not the base64url text form it's stored/transmitted as.
+function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = window.atob(base64);
+    const outputArray = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; i++) {
+        outputArray[i] = rawData.charCodeAt(i);
+    }
+    return outputArray;
+}
+
+// Full round trip: ask the phone for permission (if not already
+// decided), subscribe this browser with our VAPID key, and save that
+// subscription against the Gamler's account so the backend has
+// somewhere to actually send to. Throws with a message meant to be
+// shown as-is (toast.error(err.message)) on anything that stops this
+// from completing.
+export async function subscribeToPush(baseURL, useremail) {
+    if (!isPushSupported()) {
+        throw new Error('Push notifications are not supported in this browser.');
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+        throw new Error('Permission was not granted.');
+    }
+
+    const keyRes = await axios.get(`${baseURL}/push/get-vapid-public-key.php`);
+    if (keyRes.data.status !== 'success') {
+        throw new Error(keyRes.data.message || 'Push notifications are not configured on the server yet.');
+    }
+
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey: urlBase64ToUint8Array(keyRes.data.publicKey),
+        });
+    }
+
+    await axios.post(`${baseURL}/push/save-subscription.php`, {
+        useremail,
+        subscription: subscription.toJSON(),
+    });
+
+    return subscription;
+}
