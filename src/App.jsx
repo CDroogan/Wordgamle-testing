@@ -44,11 +44,13 @@ import RulesPage from './pages/RulesPage';
 import GameTips from './pages/GameTips';
 import GamesPage from './pages/GamesPage';
 import { LeaderboardProvider } from "./context/LeaderboardContext";
+import { PushSoftAskProvider } from "./context/PushSoftAskContext";
 import useScrollRestoration from './hooks/useScrollRestoration';
 
 function App() {
   useScrollRestoration();
   return (
+    <PushSoftAskProvider>
     <Layout>
       <LeaderboardProvider>
       <Routes>
@@ -99,7 +101,8 @@ function App() {
       </LeaderboardProvider>
     <ToastContainer position="top-right" autoClose={1000}/>
     </Layout>
-    
+    </PushSoftAskProvider>
+
   );
 }
 

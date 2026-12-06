@@ -3,6 +3,8 @@ import { useLocation } from 'react-router-dom';
 import Header from './Header/Headerbar';
 import CasaGate from './CasaGate';
 import { SITE_PASSWORD_ENABLED } from '../config/sitePassword';
+import { usePushSoftAsk } from '../context/PushSoftAskContext';
+import PushSoftAskPrompt from './PushSoftAsk/PushSoftAskPrompt';
 
 // Login must stay reachable while locked - it's how someone with a real
 // account (but an unrecognized browser/device) gets in without needing to
@@ -22,6 +24,7 @@ const isAlreadyUnlocked = () => {
 
 const Layout = ({ children }) => {
   const location = useLocation();
+  const { activeSoftAsk, dismiss } = usePushSoftAsk();
   // Computed synchronously (not via useEffect) so an already-unlocked
   // returning Gamler never sees a flash of the gate before this settles.
   const [unlocked, setUnlocked] = useState(isAlreadyUnlocked);
@@ -50,6 +53,22 @@ const Layout = ({ children }) => {
       <main className='my-3'>
         {showGate ? <CasaGate onUnlock={() => setUnlocked(true)} /> : children}
       </main>
+      {/* Rendered here (not on whatever page a score was just submitted
+          from) so it still shows up after the post-score redirect to the
+          game's stats page - see Soft-Ask #1 in
+          Push_Notification_Opt-In_Touchpoints.pdf. Soft-Ask #2 (first
+          Group) is its own banner on the Group page instead, since the
+          design calls for that one to live there specifically. */}
+      {!showGate && activeSoftAsk === 'first-score' && (
+        <PushSoftAskPrompt
+          as="modal"
+          title="Nice start!"
+          body="Want a reminder before you forget to play tomorrow?"
+          enableLabel="Turn On Reminders"
+          dismissLabel="Not now"
+          onDismiss={dismiss}
+        />
+      )}
     </div>
   );
 };

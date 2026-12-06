@@ -7,8 +7,10 @@ import LoginModal from './Modals/LoginModal';
 import QuordleModal from './Modals/QuordleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
 import { getQuordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
+import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
 
 function QuordlePlayService({ updateStatsChart }) {
+  const { triggerFirstScore } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
   const { username: loginUsername, email: loginUserEmail } = USER_AUTH_DATA;
@@ -214,10 +216,13 @@ const determineAttempts = (score) => {
       );
   
       if (res.data.status === "success") {
+        if (res.data.totalScoreCount === 1) {
+          triggerFirstScore();
+        }
         if (typeof updateStatsChart === "function") {
           updateStatsChart();
         }
-  
+
         const newTotalGamesPlayed = (res.data.totalGamesPlayed || 0) + 1;
         const newTotalWinGames = isWin
           ? (res.data.totalWinGames || 0) + 1

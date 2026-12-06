@@ -8,6 +8,7 @@ import AddMembers from '../constant/Models/AddMembers';
 import WizardSelectGames from './WizardSelectGames';
 import WizardSelectScoringMethod from './WizardSelectScoringMethod';
 import WizardSuccess from './WizardSuccess';
+import { usePushSoftAsk } from '../context/PushSoftAskContext';
 
 // Guides a captain through the full group-setup sequence in one go:
 // Create -> Select Games -> Select Scoring Method -> Add Members ->
@@ -21,6 +22,7 @@ import WizardSuccess from './WizardSuccess';
 // itself, since that's the one action with no undo short of deleting
 // the group from Group Info.
 function CreateGroupWizard({ show, onClose, isFirstGroup, onCreated, userId }) {
+  const { triggerFirstGroup } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const navigate = useNavigate();
   const [step, setStep] = useState('create'); // 'create' | 'games' | 'method' | 'members' | 'success'
@@ -74,6 +76,9 @@ function CreateGroupWizard({ show, onClose, isFirstGroup, onCreated, userId }) {
         setGroupId(res.data.group_id);
         setGroupName(groupname);
         onCreated(res.data.group_id, groupname);
+        if (res.data.totalGroupCount === 1) {
+          triggerFirstGroup();
+        }
         setStep('games');
       } else {
         toast.error(res.data.message || 'Failed to create group.');

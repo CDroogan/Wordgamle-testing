@@ -15,8 +15,11 @@ import GroupDeletePreference from '../constant/Models/GroupDeletePreference';
 import RemoveMemberConfirmModal from '../constant/Models/RemoveMemberConfirmModal';
 import AddMembers from '../constant/Models/AddMembers';
 import MemberGameSelections from './MemberGameSelections';
+import { usePushSoftAsk } from '../context/PushSoftAskContext';
+import PushSoftAskPrompt from '../components/PushSoftAsk/PushSoftAskPrompt';
 
 function GroupInfo() {
+    const { activeSoftAsk, dismiss } = usePushSoftAsk();
     const baseURL = import.meta.env.VITE_BASE_URL;
     const { id } = useParams();
     const navigate = useNavigate();
@@ -247,6 +250,16 @@ function GroupInfo() {
             <Row className="justify-content-center">
                 <Col xs={12} md={6} lg={6} className="border p-3 shadow rounded">
                     <h3 className="text-center">{group.name}</h3>
+
+                    {activeSoftAsk === 'first-group' && (
+                        <PushSoftAskPrompt
+                            as="banner"
+                            body="Get notified the moment it's your turn, or when your Group's results are in."
+                            enableLabel="Turn On Notifications"
+                            dismissLabel="Maybe later"
+                            onDismiss={dismiss}
+                        />
+                    )}
 
                     {members.map((member) => (
                     <Row

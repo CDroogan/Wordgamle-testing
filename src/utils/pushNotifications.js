@@ -1,5 +1,82 @@
 import axios from 'axios';
 
+// iPadOS 13+ identifies itself as a Mac in the user agent - the extra
+// touch-points check is what actually tells a real Mac apart from an
+// iPad pretending to be one.
+function isIosDevice() {
+    if (typeof navigator === 'undefined') return false;
+    return (
+        /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    );
+}
+
+function isRunningStandalone() {
+    if (typeof window === 'undefined') return false;
+    return (
+        window.matchMedia?.('(display-mode: standalone)').matches ||
+        window.navigator.standalone === true
+    );
+}
+
+// The one case a soft-ask needs to detect and route differently: an
+// iPhone/iPad that hasn't been added to the Home Screen yet, where the
+// real permission prompt is a dead end no matter what - see
+// Push_Notification_Opt-In_Touchpoints.pdf's "iPhone Wrinkle".
+export function isIosNotStandalone() {
+    return isIosDevice() && !isRunningStandalone();
+}
+
+// Safe to call even where the Notification API doesn't exist at all
+// (older browsers, or iOS before it's installed) - callers shouldn't
+// need their own typeof guard just to read this.
+export function getNotificationPermission() {
+    if (typeof Notification === 'undefined') return 'unsupported';
+    return Notification.permission;
+}
+
+// Whether a soft-ask should be offered at all right now: never once the
+// browser has already decided (granted or denied - re-asking either one
+// is either pointless or against policy), and otherwise only where
+// there's a real path to a working subscription - either push is
+// supported outright, or this is the iPhone-not-yet-installed case the
+// soft-ask can route to install instructions instead.
+export function shouldOfferSoftAsk() {
+    const permission = getNotificationPermission();
+    if (permission === 'granted' || permission === 'denied') return false;
+    return isPushSupported() || isIosNotStandalone();
+}
+
+// Whether THIS device already has a saved subscription - used so a
+// return visit to the Settings toggle (or a soft-ask) reflects reality
+// instead of always starting from "off".
+export async function hasActivePushSubscription() {
+    if (!isPushSupported()) return false;
+    try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) return false;
+        const subscription = await registration.pushManager.getSubscription();
+        return !!subscription;
+    } catch (e) {
+        return false;
+    }
+}
+
+// The reverse of subscribeToPush: removes THIS device's subscription
+// only (both locally and from the backend), leaving any other device's
+// subscription for the same account untouched.
+export async function unsubscribeFromPush(baseURL) {
+    if (!isPushSupported()) return;
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration) return;
+    const subscription = await registration.pushManager.getSubscription();
+    if (!subscription) return;
+
+    const endpoint = subscription.endpoint;
+    await subscription.unsubscribe();
+    await axios.post(`${baseURL}/push/delete-subscription.php`, { endpoint });
+}
+
 // Whether THIS visit could possibly receive a push at all - not "has
 // this Gamler ever enabled it," just "does the browser support the
 // pieces this needs, right now." On iPhone this is false unless the

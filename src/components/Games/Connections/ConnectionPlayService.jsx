@@ -7,8 +7,10 @@ import LoginModal from './Modals/LoginModal';
 import ConnectionsModal from './Modals/ConnectionsScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
 import { getConnectionsGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
+import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
 
 function ConnectionPlayService({ updateStatsChart, groupId, gameName }) {
+  const { triggerFirstScore } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
   const userId = USER_AUTH_DATA?.id;
@@ -209,6 +211,9 @@ const onSubmit = async (event) => {
       );
   
       if (res.data.status === "success") {
+        if (res.data.totalScoreCount === 1) {
+          triggerFirstScore();
+        }
         if (typeof updateStatsChart === "function") {
           updateStatsChart();
         }
