@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import Axios from 'axios';
 import Header from './Header/Headerbar';
 import CasaGate from './CasaGate';
 import { SITE_PASSWORD_ENABLED } from '../config/sitePassword';
@@ -24,7 +25,27 @@ const isAlreadyUnlocked = () => {
 
 const Layout = ({ children }) => {
   const location = useLocation();
-  const { activeSoftAsk, dismiss } = usePushSoftAsk();
+  const { activeSoftAsk, dismiss, triggerMigration } = usePushSoftAsk();
+  const baseURL = import.meta.env.VITE_BASE_URL;
+
+  // Checked once per app load (not tied to any specific page or action)
+  // since a Gamler who stays logged in for weeks might never hit the
+  // login endpoint again - this is the most reliable "they're back and
+  // doing something" moment available. The backend itself is the one
+  // that decides eligibility (pre-existing account, not yet shown) and
+  // marks it seen, so this is safe to call on every load.
+  useEffect(() => {
+    const userId = JSON.parse(localStorage.getItem('auth') || 'null')?.id;
+    if (!userId) return;
+    Axios.get(`${baseURL}/push/check-migration-soft-ask.php`, { params: { user_id: userId } })
+      .then((res) => {
+        if (res.data?.showMigrationSoftAsk) {
+          triggerMigration();
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // Computed synchronously (not via useEffect) so an already-unlocked
   // returning Gamler never sees a flash of the gate before this settles.
   const [unlocked, setUnlocked] = useState(isAlreadyUnlocked);
@@ -66,6 +87,31 @@ const Layout = ({ children }) => {
           body="Want a reminder before you forget to play tomorrow?"
           enableLabel="Turn On Reminders"
           dismissLabel="Not now"
+          onDismiss={dismiss}
+        />
+      )}
+      {/* Soft-Ask "first post/message" - also rendered globally rather
+          than on whichever of GameFeed/Group Chat/Private Messages it
+          fired from, same reasoning as Soft-Ask #1 above. */}
+      {!showGate && activeSoftAsk === 'first-post' && (
+        <PushSoftAskPrompt
+          as="modal"
+          title="Congrats on being one of the first Gamlers!"
+          body="Want to be notified of responses to your post? You can opt out any time."
+          enableLabel="Enable Notifications"
+          dismissLabel="Maybe Later"
+          onDismiss={dismiss}
+        />
+      )}
+      {/* One-time soft-ask for accounts that predate push notifications
+          entirely - see the useEffect above. */}
+      {!showGate && activeSoftAsk === 'migration' && (
+        <PushSoftAskPrompt
+          as="modal"
+          title="Congrats on being one of the first Gamlers!"
+          body="Want reminders to play and Group updates? You can opt out at any time."
+          enableLabel="Enable Notifications"
+          dismissLabel="Maybe Later"
           onDismiss={dismiss}
         />
       )}

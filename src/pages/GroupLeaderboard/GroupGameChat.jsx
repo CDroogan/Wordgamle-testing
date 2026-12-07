@@ -6,8 +6,10 @@ import utc from "dayjs/plugin/utc";
 import timezone from "dayjs/plugin/timezone";
 import GroupChatMessagesByDate from "./GroupChatMessagesByDate";
 import GroupChatInput from "./GroupChatInput";
+import { usePushSoftAsk } from "../../context/PushSoftAskContext";
 
 function GroupGameChat({ groupId, gameName, createdAt, periodType, userId, highlightMsgId, generalChat, userTimezone, chatBoxHeight = "350px" }) {
+  const { triggerFirstPost } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const [messages, setMessages] = useState([]);
   const chatBoxRef = useRef(null);
@@ -73,7 +75,7 @@ function GroupGameChat({ groupId, gameName, createdAt, periodType, userId, highl
     // For general chat the backend always stamps its own true UTC time,
     // ignoring this value - only per-game chat's day-bucket matching
     // still relies on it.
-    await axios.post(`${baseURL}/groups/send-user-message.php`, {
+    const res = await axios.post(`${baseURL}/groups/send-user-message.php`, {
       group_id: groupId,
       game_name: gameName,
       created_at: createdAt,
@@ -81,6 +83,9 @@ function GroupGameChat({ groupId, gameName, createdAt, periodType, userId, highl
       message: messageText,
       general_chat: generalChat
     });
+    if (res.data.totalPostCount === 1) {
+      triggerFirstPost();
+    }
 
     if (generalChat) {
       fetchGeneralMessages();

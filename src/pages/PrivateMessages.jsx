@@ -6,6 +6,7 @@ import dayjs from 'dayjs';
 import utc from 'dayjs/plugin/utc';
 import timezone from 'dayjs/plugin/timezone';
 import { FaArrowLeft, FaTimes, FaPlus } from 'react-icons/fa';
+import { usePushSoftAsk } from '../context/PushSoftAskContext';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -216,6 +217,7 @@ function AddRecipientsModal({ show, onHide, baseURL, userId, initialSelected, on
 }
 
 function PrivateMessages() {
+  const { triggerFirstPost } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const userId = JSON.parse(localStorage.getItem('auth'))?.id;
   const location = useLocation();
@@ -326,6 +328,9 @@ function PrivateMessages() {
         }));
         setDraftText('');
         fetchConversations();
+        if (res.data.totalPostCount === 1) {
+          triggerFirstPost();
+        }
       }
     } catch (err) {
       console.error('Error sending message:', err);

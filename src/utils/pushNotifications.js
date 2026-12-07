@@ -27,6 +27,13 @@ export function isIosNotStandalone() {
     return isIosDevice() && !isRunningStandalone();
 }
 
+// Android doesn't need to be installed for push to work at all (unlike
+// iOS) - this is only for the separate, purely-optional "Add to Home
+// Screen" nudge offered right after enabling notifications.
+export function isAndroidNotStandalone() {
+    return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && !isRunningStandalone();
+}
+
 // Safe to call even where the Notification API doesn't exist at all
 // (older browsers, or iOS before it's installed) - callers shouldn't
 // need their own typeof guard just to read this.

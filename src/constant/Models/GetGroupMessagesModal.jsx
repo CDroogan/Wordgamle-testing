@@ -4,8 +4,10 @@ import axios from 'axios';
 import dayjs from "dayjs";
 import GroupChatInput from "../../pages/GroupLeaderboard/GroupChatInput"; // ✅ import input box
 import MemberProfile from "./MemberProfile";
+import { usePushSoftAsk } from "../../context/PushSoftAskContext";
 
 const GetGroupMessagesModal = ({ groupId, gameName, periodDate, periodType, userId, archive }) => {
+  const { triggerFirstPost } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const periodDateStr = dayjs(periodDate).format("YYYY-MM-DD");
   const [show, setShow] = useState(false);
@@ -121,14 +123,17 @@ const GetGroupMessagesModal = ({ groupId, gameName, periodDate, periodType, user
   // ✅ Sending a message
   const handleSend = async (messageText) => {
     if (!messageText.trim()) return;
-    await axios.post(`${baseURL}/groups/send-user-message.php`, {
-      group_id: groupId,  
+    const res = await axios.post(`${baseURL}/groups/send-user-message.php`, {
+      group_id: groupId,
       game_name: gameName,
       created_at: archive ? latestCreatedAt : periodDate,
       user_id: userId,
       message: messageText,
-      
+
     });
+    if (res.data.totalPostCount === 1) {
+      triggerFirstPost();
+    }
     fetchMessages(); // refresh after sending
   };
 

@@ -18,11 +18,20 @@ export const PushSoftAskProvider = ({ children }) => {
 
   const triggerFirstScore = useCallback(() => enqueue('first-score'), [enqueue]);
   const triggerFirstGroup = useCallback(() => enqueue('first-group'), [enqueue]);
+  const triggerFirstPost = useCallback(() => enqueue('first-post'), [enqueue]);
+  const triggerMigration = useCallback(() => enqueue('migration'), [enqueue]);
   const dismiss = useCallback(() => setQueue((prev) => prev.slice(1)), []);
 
   return (
     <PushSoftAskContext.Provider
-      value={{ activeSoftAsk: queue[0] || null, triggerFirstScore, triggerFirstGroup, dismiss }}
+      value={{
+        activeSoftAsk: queue[0] || null,
+        triggerFirstScore,
+        triggerFirstGroup,
+        triggerFirstPost,
+        triggerMigration,
+        dismiss,
+      }}
     >
       {children}
     </PushSoftAskContext.Provider>

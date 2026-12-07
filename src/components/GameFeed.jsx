@@ -16,6 +16,7 @@ import Logo from '../Logo.png';
 import { renderWithMentions } from '../utils/mentions';
 import { GAME_DISPLAY_NAMES, GAME_PLAY_URLS, getTaggedPeriodGraceEnd, describeSpoilerGameReferences } from '../utils/gracePeriod';
 import { markPastePending } from '../utils/pendingPaste';
+import { usePushSoftAsk } from '../context/PushSoftAskContext';
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
@@ -341,6 +342,7 @@ function MyPostsToggle({ active, avatarUrl, baseURL, onClick }) {
 // stored and shown verbatim (it already contains the real score-grid
 // characters), not re-parsed into a custom grid component.
 function GameFeed({ userId, baseURL, focusPostId }) {
+  const { triggerFirstPost } = usePushSoftAsk();
   const navigate = useNavigate();
   const location = useLocation();
   const [posts, setPosts] = useState([]);
@@ -472,6 +474,9 @@ function GameFeed({ userId, baseURL, focusPostId }) {
 
       const res = await Axios.post(`${baseURL}/gamefeed/create-post.php`, formData);
       if (res.data.success) {
+        if (res.data.totalPostCount === 1) {
+          triggerFirstPost();
+        }
         setPostText('');
         setPostImage(null);
         setPostSpoilerGames([]);
