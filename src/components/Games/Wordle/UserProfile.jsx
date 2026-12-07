@@ -9,7 +9,7 @@ import { FaPencilAlt, FaUpload } from 'react-icons/fa';
 import ImageCropModal from './Modals/ImageCropModal';
 import AcceptInviteWizard from '../../AcceptInviteWizard';
 import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
-import PushNotificationToggle from '../../PushSoftAsk/PushNotificationToggle';
+import ManageNotificationsModal from '../../PushSoftAsk/ManageNotificationsModal';
 
 function UserProfile() {
     const { triggerFirstGroup } = usePushSoftAsk();
@@ -508,14 +508,7 @@ function UserProfile() {
                 </Col>
             </Row>
 
-            <Modal show={showNotificationsSoon} onHide={() => setShowNotificationsSoon(false)} centered>
-                <Modal.Header closeButton>
-                    <Modal.Title>Notifications</Modal.Title>
-                </Modal.Header>
-                <Modal.Body>
-                    <PushNotificationToggle />
-                </Modal.Body>
-            </Modal>
+            <ManageNotificationsModal show={showNotificationsSoon} onHide={() => setShowNotificationsSoon(false)} />
 
             <Modal show={showSettings} onHide={() => setShowSettings(false)} centered>
                 <Modal.Header closeButton>
