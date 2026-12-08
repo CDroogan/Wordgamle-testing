@@ -23,8 +23,8 @@ const GENERAL_LABELS = {
 };
 
 const GROUP_LABELS = {
-    group_game_complete: 'Group Member game complete',
-    period_winner: 'Game Period Winner Announcement',
+    group_game_complete: 'Group Member Game Played',
+    period_winner: 'Game Period Leaderboard Complete',
     cumulative_period_winner: 'Cumulative Period (Week, Month, Year) Winner Announcement',
     chat_message: 'New Group Chat Message',
     group_invitations: 'New Group Invitations',
