@@ -76,7 +76,8 @@ function SelectScoringMethod({ leaderboardText }) {
                 userId,
                 groupId,
                 scoringMethod: selectedMethod,
-                createdAt: dayjs().format("YYYY-MM-DD HH:mm:ss")
+                createdAt: dayjs().format("YYYY-MM-DD HH:mm:ss"),
+                frontendBaseUrl: window.location.origin,
             });
 
             if (res.data.status === "success") {

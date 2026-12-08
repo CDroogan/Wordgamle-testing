@@ -123,6 +123,7 @@ function CreateGroupWizard({ show, onClose, isFirstGroup, onCreated, userId }) {
         groupId,
         scoringMethod,
         createdAt: dayjs().format('YYYY-MM-DD HH:mm:ss'),
+        frontendBaseUrl: window.location.origin,
       });
       if (res.data.status === 'success') {
         setStep('members');

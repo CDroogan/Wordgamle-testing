@@ -108,7 +108,8 @@ function GroupInfo() {
                 group_id: id,
                 captainid: userId,
                 groupname,
-                created_at // Ensure the key matches the backend field
+                created_at, // Ensure the key matches the backend field
+                frontendBaseUrl: window.location.origin,
             });
     
             if (res.data.status === "success") {

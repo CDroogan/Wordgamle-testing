@@ -142,6 +142,7 @@ function UserProfile() {
                 invite_id: invite.id,
                 group_id: invite.group_id,
                 formattedDate,
+                frontendBaseUrl: window.location.origin,
             });
             setPendingInvites((prev) => prev.filter((i) => i.id !== invite.id));
             setAcceptedInvite(invite);
