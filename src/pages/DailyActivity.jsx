@@ -5,6 +5,8 @@ const GAME_LABELS = {
   wordle: 'Wordle',
   connections: 'Connections',
   phrazle: 'Phrazle',
+  'phrazle-am': 'Phrazle AM',
+  'phrazle-pm': 'Phrazle PM',
   quordle: 'Quordle',
   octordle: 'Octordle',
 };

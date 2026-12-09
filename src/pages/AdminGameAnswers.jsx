@@ -118,6 +118,14 @@ function parseQuordleAnswerLine(line) {
 // Cross-checks a parsed line's puzzle number (when it has one) against
 // the date via the same epoch math the rest of the app uses - returns an
 // error string, or null if it's fine (or there's no number to check).
+// Wordle, Quordle and Octordle answers are always exactly 5 letters -
+// catches a stray typo (extra/missing letter, a word pasted from the
+// wrong game) before it's saved, rather than only surfacing later when
+// players' guesses can never match it.
+function isFiveLetterWord(word) {
+  return /^[A-Za-z]{5}$/.test((word || '').trim());
+}
+
 function quordleNumberMismatch(parsed) {
   if (parsed.number === null) return null;
   const expectedNumber = getQuordleGameNumber(moment(parsed.date, 'YYYY-MM-DD').toDate());
@@ -210,10 +218,45 @@ function AdminGameAnswers() {
   const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
   const userId = USER_AUTH_DATA?.id;
 
-  const [game, setGame] = useState('wordle');
-  const [date, setDate] = useState(new Date());
-  const [answer, setAnswer] = useState('');
+  // A refresh (deliberate, or an accidental mobile background/reload -
+  // see the same concern on the Correct a Score fields further down)
+  // used to silently wipe whatever Game/Date was selected and any
+  // paste/draft text not yet saved. Same sessionStorage-per-field
+  // approach as that section, just covering the single-entry form here.
+  const GAME_ANSWER_STORAGE_KEYS = {
+    game: 'adminGameAnswers_game',
+    date: 'adminGameAnswers_date',
+    answer: 'adminGameAnswers_answer',
+    connectionsFields: 'adminGameAnswers_connectionsFields',
+    connectionsPasteHelper: 'adminGameAnswers_connectionsPasteHelper',
+    phrazleFields: 'adminGameAnswers_phrazleFields',
+    phrazlePasteHelper: 'adminGameAnswers_phrazlePasteHelper',
+    quordleFields: 'adminGameAnswers_quordleFields',
+    quordlePasteHelper: 'adminGameAnswers_quordlePasteHelper',
+    octordleFields: 'adminGameAnswers_octordleFields',
+    octordlePasteHelper: 'adminGameAnswers_octordlePasteHelper',
+  };
+
+  const [game, setGame] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.game) || 'wordle');
+  const [date, setDate] = useState(() => {
+    const saved = sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.date);
+    return saved ? new Date(saved) : new Date();
+  });
+  const [answer, setAnswer] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.answer) || '');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.game, game);
+  }, [game]);
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.date, date.toISOString());
+  }, [date]);
+
+  useEffect(() => {
+    if (answer) sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.answer, answer);
+    else sessionStorage.removeItem(GAME_ANSWER_STORAGE_KEYS.answer);
+  }, [answer]);
 
   // Connections' single-entry fields: typed directly, one Category +
   // Words pair per fixed color. The paste box below is purely a
@@ -221,8 +264,27 @@ function AdminGameAnswers() {
   // actually gets saved is always built from these fields, never the raw
   // paste itself, so there's nothing hidden about what's being stored.
   const emptyConnectionsFields = () => Object.fromEntries(CONNECTIONS_COLORS.map((c) => [c, { category: '', words: '' }]));
-  const [connectionsFields, setConnectionsFields] = useState(emptyConnectionsFields);
-  const [connectionsPasteHelper, setConnectionsPasteHelper] = useState('');
+  const [connectionsFields, setConnectionsFields] = useState(() => {
+    const saved = sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.connectionsFields);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // fall through to blank
+      }
+    }
+    return emptyConnectionsFields();
+  });
+  const [connectionsPasteHelper, setConnectionsPasteHelper] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.connectionsPasteHelper) || '');
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.connectionsFields, JSON.stringify(connectionsFields));
+  }, [connectionsFields]);
+
+  useEffect(() => {
+    if (connectionsPasteHelper) sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.connectionsPasteHelper, connectionsPasteHelper);
+    else sessionStorage.removeItem(GAME_ANSWER_STORAGE_KEYS.connectionsPasteHelper);
+  }, [connectionsPasteHelper]);
 
   const handleFillFromPaste = () => {
     const headerDate = extractConnectionsHeaderDate(connectionsPasteHelper);
@@ -249,8 +311,27 @@ function AdminGameAnswers() {
 
   // Phrazle's single-entry fields: AM Phrase + PM Phrase, typed directly
   // (same paste-is-just-a-convenience principle as Connections).
-  const [phrazleFields, setPhrazleFields] = useState({ AM: '', PM: '' });
-  const [phrazlePasteHelper, setPhrazlePasteHelper] = useState('');
+  const [phrazleFields, setPhrazleFields] = useState(() => {
+    const saved = sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.phrazleFields);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // fall through to blank
+      }
+    }
+    return { AM: '', PM: '' };
+  });
+  const [phrazlePasteHelper, setPhrazlePasteHelper] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.phrazlePasteHelper) || '');
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.phrazleFields, JSON.stringify(phrazleFields));
+  }, [phrazleFields]);
+
+  useEffect(() => {
+    if (phrazlePasteHelper) sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.phrazlePasteHelper, phrazlePasteHelper);
+    else sessionStorage.removeItem(GAME_ANSWER_STORAGE_KEYS.phrazlePasteHelper);
+  }, [phrazlePasteHelper]);
 
   const handleFillPhrazleFromPaste = () => {
     const parsed = parsePhrazleLine(phrazlePasteHelper.trim());
@@ -270,8 +351,27 @@ function AdminGameAnswers() {
   // Quordle's single-entry fields: one word per quadrant position (same
   // paste-is-just-a-convenience principle as Connections/Phrazle).
   const emptyQuordleFields = () => Object.fromEntries(QUORDLE_POSITIONS.map((p) => [p, '']));
-  const [quordleFields, setQuordleFields] = useState(emptyQuordleFields);
-  const [quordlePasteHelper, setQuordlePasteHelper] = useState('');
+  const [quordleFields, setQuordleFields] = useState(() => {
+    const saved = sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.quordleFields);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // fall through to blank
+      }
+    }
+    return emptyQuordleFields();
+  });
+  const [quordlePasteHelper, setQuordlePasteHelper] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.quordlePasteHelper) || '');
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.quordleFields, JSON.stringify(quordleFields));
+  }, [quordleFields]);
+
+  useEffect(() => {
+    if (quordlePasteHelper) sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.quordlePasteHelper, quordlePasteHelper);
+    else sessionStorage.removeItem(GAME_ANSWER_STORAGE_KEYS.quordlePasteHelper);
+  }, [quordlePasteHelper]);
 
   const handleFillQuordleFromPaste = () => {
     const parsed = parseQuordleAnswerLine(quordlePasteHelper.trim());
@@ -296,8 +396,27 @@ function AdminGameAnswers() {
   // Octordle's single-entry fields: one word per board position, 8 total
   // (same paste-is-just-a-convenience principle as the others above).
   const emptyOctordleFields = () => Object.fromEntries(OCTORDLE_POSITIONS.map((p) => [p, '']));
-  const [octordleFields, setOctordleFields] = useState(emptyOctordleFields);
-  const [octordlePasteHelper, setOctordlePasteHelper] = useState('');
+  const [octordleFields, setOctordleFields] = useState(() => {
+    const saved = sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.octordleFields);
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch (e) {
+        // fall through to blank
+      }
+    }
+    return emptyOctordleFields();
+  });
+  const [octordlePasteHelper, setOctordlePasteHelper] = useState(() => sessionStorage.getItem(GAME_ANSWER_STORAGE_KEYS.octordlePasteHelper) || '');
+
+  useEffect(() => {
+    sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.octordleFields, JSON.stringify(octordleFields));
+  }, [octordleFields]);
+
+  useEffect(() => {
+    if (octordlePasteHelper) sessionStorage.setItem(GAME_ANSWER_STORAGE_KEYS.octordlePasteHelper, octordlePasteHelper);
+    else sessionStorage.removeItem(GAME_ANSWER_STORAGE_KEYS.octordlePasteHelper);
+  }, [octordlePasteHelper]);
 
   const handleFillOctordleFromPaste = () => {
     const parsed = parseOctordleAnswerLine(octordlePasteHelper.trim());
@@ -640,6 +759,11 @@ function AdminGameAnswers() {
         toast.error('Please fill in all 4 words.');
         return;
       }
+      const invalidWord = QUORDLE_POSITIONS.find((p) => !isFiveLetterWord(quordleFields[p]));
+      if (invalidWord) {
+        toast.error(`Quordle answers must be exactly 5 letters each - check "${invalidWord}".`);
+        return;
+      }
       // Same re-check as Connections above, in case the Date field or the
       // paste box changed after "Fill In Fields" was clicked.
       const pastedLine = quordlePasteHelper.trim();
@@ -656,6 +780,11 @@ function AdminGameAnswers() {
         toast.error('Please fill in all 8 words.');
         return;
       }
+      const invalidWord = OCTORDLE_POSITIONS.find((p) => !isFiveLetterWord(octordleFields[p]));
+      if (invalidWord) {
+        toast.error(`Octordle answers must be exactly 5 letters each - check "${invalidWord}".`);
+        return;
+      }
       const pastedLine = octordlePasteHelper.trim();
       if (pastedLine) {
         const parsed = parseOctordleAnswerLine(pastedLine);
@@ -666,6 +795,9 @@ function AdminGameAnswers() {
       }
     } else if (!answer.trim()) {
       toast.error('Please enter the answer.');
+      return;
+    } else if (!isFiveLetterWord(answer)) {
+      toast.error('Wordle answers must be exactly 5 letters.');
       return;
     }
 
@@ -998,7 +1130,14 @@ function AdminGameAnswers() {
 
             <Form.Group className="mb-3">
               <Form.Label>Date</Form.Label>
-              <div>
+              <div className="d-flex align-items-center gap-2">
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  onClick={() => setDate((prev) => moment(prev).subtract(1, 'day').toDate())}
+                >
+                  ◀
+                </Button>
                 <DatePicker
                   selected={date}
                   onChange={setDate}
@@ -1006,6 +1145,14 @@ function AdminGameAnswers() {
                   dateFormat="MMMM d, yyyy"
                   className="form-control"
                 />
+                <Button
+                  variant="outline-secondary"
+                  size="sm"
+                  disabled={moment(date).format('YYYY-MM-DD') >= moment().format('YYYY-MM-DD')}
+                  onClick={() => setDate((prev) => moment(prev).add(1, 'day').toDate())}
+                >
+                  ▶
+                </Button>
               </div>
             </Form.Group>
 
