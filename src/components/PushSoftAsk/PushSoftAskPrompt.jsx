@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Modal, Alert, Button } from 'react-bootstrap';
 import { toast } from 'react-toastify';
-import { isIosNotStandalone, isAndroidNotStandalone, subscribeToPush } from '../../utils/pushNotifications';
+import { isIosNotStandalone, isAndroidNotStandalone, subscribeToPush, markIosInstallRepromptPending } from '../../utils/pushNotifications';
 import { hasInstallPromptAvailable, showInstallPrompt } from '../../utils/installPrompt';
 
 // Shared by all three soft-asks (see Push_Notification_Opt-In_Touchpoints.pdf) -
@@ -53,6 +53,16 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
         onDismiss();
     };
 
+    // iOS has no equivalent "Install" button - installing is the manual
+    // Share -> Add to Home Screen steps shown below, and the only way to
+    // pick the thread back up afterward is the pending flag consumed by
+    // Layout.jsx on the next standalone launch (see
+    // markIosInstallRepromptPending's own comment).
+    const handleIosInstructionsAcknowledge = () => {
+        markIosInstallRepromptPending();
+        onDismiss();
+    };
+
     let content;
     if (showAndroidInstallNudge) {
         content = (
@@ -71,11 +81,11 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
     } else if (showIosInstallPrompt) {
         content = (
             <>
-                <p className="mb-2">Add WordGAMLE to your Home Screen to enable reminders.</p>
+                <p className="mb-2">Add WordGAMLE to your Home Screen for quick access and to enable Notifications.</p>
                 <p className="text-muted mb-3" style={{ fontSize: '0.9rem' }}>
-                    Tap Share &rarr; <strong>Add to Home Screen</strong>, then open WordGAMLE from your Home Screen.
+                    Tap Share on your browser's menu, then <strong>Add to Home Screen</strong>. Once added, open WordGAMLE from your Home Screen icon.
                 </p>
-                <Button variant="outline-secondary" size="sm" onClick={onDismiss}>
+                <Button variant="outline-secondary" size="sm" onClick={handleIosInstructionsAcknowledge}>
                     Got it
                 </Button>
             </>

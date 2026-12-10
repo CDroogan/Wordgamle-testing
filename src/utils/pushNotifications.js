@@ -11,7 +11,7 @@ function isIosDevice() {
     );
 }
 
-function isRunningStandalone() {
+export function isRunningStandalone() {
     if (typeof window === 'undefined') return false;
     return (
         window.matchMedia?.('(display-mode: standalone)').matches ||
@@ -32,6 +32,36 @@ export function isIosNotStandalone() {
 // Screen" nudge offered right after enabling notifications.
 export function isAndroidNotStandalone() {
     return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && !isRunningStandalone();
+}
+
+// An iPhone that just got shown the "Add to Home Screen" instructions
+// has no way to finish enabling push in that same visit - the real
+// permission prompt is unavailable until the next launch, from the
+// Home Screen icon (see Push_Notification_Opt-In_Touchpoints.pdf's
+// "Well done!" step). This persists across that gap (closing Safari,
+// adding the icon, relaunching standalone) so the app can pick the
+// thread back up and finish the job, instead of leaving the Gamler
+// installed but still not actually subscribed with no further nudge.
+const IOS_REPROMPT_PENDING_KEY = 'wordgamle_ios_push_reprompt_pending';
+
+export function markIosInstallRepromptPending() {
+    try {
+        localStorage.setItem(IOS_REPROMPT_PENDING_KEY, '1');
+    } catch (e) {
+        // localStorage unavailable (private browsing, etc.) - the Gamler
+        // just won't get the automatic follow-up; Manage Notifications
+        // is still there to turn it on by hand.
+    }
+}
+
+export function consumeIosInstallRepromptPending() {
+    try {
+        const pending = localStorage.getItem(IOS_REPROMPT_PENDING_KEY) === '1';
+        if (pending) localStorage.removeItem(IOS_REPROMPT_PENDING_KEY);
+        return pending;
+    } catch (e) {
+        return false;
+    }
 }
 
 // Safe to call even where the Notification API doesn't exist at all

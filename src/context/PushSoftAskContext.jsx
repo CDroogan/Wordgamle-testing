@@ -20,6 +20,13 @@ export const PushSoftAskProvider = ({ children }) => {
   const triggerFirstGroup = useCallback(() => enqueue('first-group'), [enqueue]);
   const triggerFirstPost = useCallback(() => enqueue('first-post'), [enqueue]);
   const triggerMigration = useCallback(() => enqueue('migration'), [enqueue]);
+  // The universal "Well done! Now you're all set..." step shown after an
+  // iPhone Gamler installs and relaunches standalone - same wording
+  // regardless of which of the four soft-asks above sent them to the
+  // install instructions in the first place (see
+  // Push_Notification_Opt-In_Touchpoints.pdf - this step doesn't vary by
+  // trigger), so it's one kind, not four.
+  const triggerIosReprompt = useCallback(() => enqueue('ios-reprompt'), [enqueue]);
   const dismiss = useCallback(() => setQueue((prev) => prev.slice(1)), []);
 
   return (
@@ -30,6 +37,7 @@ export const PushSoftAskProvider = ({ children }) => {
         triggerFirstGroup,
         triggerFirstPost,
         triggerMigration,
+        triggerIosReprompt,
         dismiss,
       }}
     >

@@ -254,10 +254,11 @@ function GroupInfo() {
 
                     {activeSoftAsk === 'first-group' && (
                         <PushSoftAskPrompt
-                            as="banner"
-                            body="Get notified the moment it's your turn, or when your Group's results are in."
-                            enableLabel="Turn On Notifications"
-                            dismissLabel="Maybe later"
+                            as="modal"
+                            title="Welcome to your first WordGAMLE group!"
+                            body="Want reminders to play and Group updates? You can opt out any time."
+                            enableLabel="Enable Notifications"
+                            dismissLabel="Maybe Later"
                             onDismiss={dismiss}
                         />
                     )}

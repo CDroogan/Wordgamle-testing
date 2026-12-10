@@ -6,6 +6,7 @@ import CasaGate from './CasaGate';
 import { SITE_PASSWORD_ENABLED } from '../config/sitePassword';
 import { usePushSoftAsk } from '../context/PushSoftAskContext';
 import PushSoftAskPrompt from './PushSoftAsk/PushSoftAskPrompt';
+import { isRunningStandalone, consumeIosInstallRepromptPending } from '../utils/pushNotifications';
 
 // Login must stay reachable while locked - it's how someone with a real
 // account (but an unrecognized browser/device) gets in without needing to
@@ -25,7 +26,7 @@ const isAlreadyUnlocked = () => {
 
 const Layout = ({ children }) => {
   const location = useLocation();
-  const { activeSoftAsk, dismiss, triggerMigration } = usePushSoftAsk();
+  const { activeSoftAsk, dismiss, triggerMigration, triggerIosReprompt } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
 
   // Checked once per app load (not tied to any specific page or action)
@@ -44,6 +45,21 @@ const Layout = ({ children }) => {
         }
       })
       .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Picks up right where any of the four soft-asks below left off, for
+  // an iPhone Gamler who followed the "Add to Home Screen" instructions
+  // and is now opening WordGAMLE from the Home Screen icon for the
+  // first time - see markIosInstallRepromptPending's own comment and
+  // Push_Notification_Opt-In_Touchpoints.pdf's "Well done!" step. Needs
+  // no userId/login check the way the migration check above does - the
+  // pending flag itself only ever gets set from inside an already-
+  // logged-in soft-ask.
+  useEffect(() => {
+    if (isRunningStandalone() && consumeIosInstallRepromptPending()) {
+      triggerIosReprompt();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Computed synchronously (not via useEffect) so an already-unlocked
@@ -78,15 +94,30 @@ const Layout = ({ children }) => {
           from) so it still shows up after the post-score redirect to the
           game's stats page - see Soft-Ask #1 in
           Push_Notification_Opt-In_Touchpoints.pdf. Soft-Ask #2 (first
-          Group) is its own banner on the Group page instead, since the
-          design calls for that one to live there specifically. */}
+          Group) is rendered on the Group page itself instead (see
+          GroupInfo.jsx), since that's the moment it's tied to. */}
       {!showGate && activeSoftAsk === 'first-score' && (
         <PushSoftAskPrompt
           as="modal"
-          title="Nice start!"
-          body="Want a reminder before you forget to play tomorrow?"
-          enableLabel="Turn On Reminders"
-          dismissLabel="Not now"
+          title="Congrats on your first WordGAMLE entry!"
+          body="Want a reminder to play tomorrow?"
+          enableLabel="Enable Reminders"
+          dismissLabel="Maybe Later"
+          onDismiss={dismiss}
+        />
+      )}
+      {/* The "Well done!" follow-up for any of the four soft-asks above,
+          once an iPhone Gamler who was sent to install instructions
+          relaunches standalone from the Home Screen - see the useEffect
+          above and Push_Notification_Opt-In_Touchpoints.pdf. Same
+          wording regardless of which one originally triggered it. */}
+      {!showGate && activeSoftAsk === 'ios-reprompt' && (
+        <PushSoftAskPrompt
+          as="modal"
+          title="Well done!"
+          body="Now you're all set for reminders and Group updates. You can opt out any time."
+          enableLabel="Enable Notifications"
+          dismissLabel="Maybe Later"
           onDismiss={dismiss}
         />
       )}
@@ -109,7 +140,7 @@ const Layout = ({ children }) => {
         <PushSoftAskPrompt
           as="modal"
           title="Congrats on being one of the first Gamlers!"
-          body="Want reminders to play and Group updates? You can opt out at any time."
+          body="Want reminders to play and Group updates? You can opt out any time."
           enableLabel="Enable Notifications"
           dismissLabel="Maybe Later"
           onDismiss={dismiss}
