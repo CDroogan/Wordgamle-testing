@@ -171,6 +171,14 @@ const onSubmit = async (event) => {
         currentUserTime: finalCreatedAt,
         currentPeriod: period,
         timeZone,
+        // What THIS browser believed about the grace-period check at
+        // submit time, alongside create-score.php's own independent
+        // recomputation - lets the new phrazle_grace_debug_log table
+        // catch a client/server disagreement the next time this class
+        // of bug shows up, instead of reconstructing it from a
+        // database row after the fact.
+        clientIsGracePeriodResult: isGracePeriodResult,
+        clientTodaysGameNumber: todaysGameNumber,
         // groupId:lastGroup?.group_id,
         groups: groupGameMap,
         gameName:"phrazle",
