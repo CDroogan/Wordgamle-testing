@@ -17,9 +17,21 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
     // only shown as a separate, purely optional nudge once notifications
     // are already on, never instead of the real enable button.
     const [showAndroidInstallNudge, setShowAndroidInstallNudge] = useState(false);
-    const needsInstallFirst = isIosNotStandalone();
+    // iOS DOES need installing first - the real permission prompt is a
+    // dead end otherwise - but that's a second screen shown only after
+    // the person has already seen the normal "Congrats.../Enable
+    // Notifications" ask and clicked it, same as Android's nudge above.
+    // This used to be computed eagerly and used to pick the FIRST thing
+    // shown, which skipped the initial ask entirely for any non-
+    // installed iPhone (see Push_Notification_Opt-In_Touchpoints.pdf -
+    // the install instructions are step 2, never step 1).
+    const [showIosInstallPrompt, setShowIosInstallPrompt] = useState(false);
 
     const handleEnable = async () => {
+        if (isIosNotStandalone()) {
+            setShowIosInstallPrompt(true);
+            return;
+        }
         setSubscribing(true);
         try {
             await subscribeToPush(baseURL, useremail);
@@ -56,7 +68,7 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
                 </Button>
             </>
         );
-    } else if (needsInstallFirst) {
+    } else if (showIosInstallPrompt) {
         content = (
             <>
                 <p className="mb-2">Add WordGAMLE to your Home Screen to enable reminders.</p>
