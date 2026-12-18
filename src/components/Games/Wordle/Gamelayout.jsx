@@ -6,8 +6,10 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import WordleModal from './Modals/WordleScoreModal';
+import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
 
 function GameLayout() {
+  const { triggerFirstScore } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
   const { username, email } = USER_AUTH_DATA;
@@ -184,6 +186,9 @@ function GameLayout() {
             const res = await Axios.post(`${baseURL}/games/wordle/create-score.php`, wordleObject);
            
             if (res.data.status === 'success') {
+                if (res.data.totalScoreCount === 1) {
+                    triggerFirstScore();
+                }
                 if (typeof updateStatsChart === 'function') {
                     updateStatsChart();
                 }
