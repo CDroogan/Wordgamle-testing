@@ -43,6 +43,16 @@ self.addEventListener('push', (event) => {
         data: { url: data.url || '/' },
     };
 
+    // Optional per-notification banner image (a Gamler's own avatar, an
+    // award banner) - the server only includes this field for
+    // notification types that actually have one (see
+    // push/_push_helpers.php and each game's create-score.php), so
+    // most pushes simply omit it and fall back to the default icon
+    // above, same as before this existed.
+    if (data.image) {
+        options.image = data.image;
+    }
+
     event.waitUntil(self.registration.showNotification(title, options));
 });
 
