@@ -1,8 +1,15 @@
 import React, { useState } from 'react';
 import { Modal, Alert, Button } from 'react-bootstrap';
 import { toast } from 'react-toastify';
-import { isIosNotStandalone, isAndroidNotStandalone, subscribeToPush, markIosInstallRepromptPending } from '../../utils/pushNotifications';
+import Axios from 'axios';
+import { isIosNotStandalone, isAndroidNotStandalone, subscribeToPush } from '../../utils/pushNotifications';
 import { hasInstallPromptAvailable, showInstallPrompt } from '../../utils/installPrompt';
+
+// Shown in place of whichever soft-ask's own title brought the Gamler
+// here, once they're on the "Add to Home Screen" instructions screen -
+// repeating that title again (e.g. "Congrats on your first WordGAMLE
+// entry!") didn't make sense a second time in a row.
+const IOS_INSTALL_TITLE = 'WordGAMLE not yet installed.';
 
 // Shared by all three soft-asks (see Push_Notification_Opt-In_Touchpoints.pdf) -
 // same iPhone-not-installed swap, same enable/dismiss behavior, just
@@ -11,7 +18,9 @@ import { hasInstallPromptAvailable, showInstallPrompt } from '../../utils/instal
 // persistent on/off control, not a one-time dismissable ask.
 function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismiss }) {
     const baseURL = import.meta.env.VITE_BASE_URL;
-    const useremail = JSON.parse(localStorage.getItem('auth'))?.email;
+    const authData = JSON.parse(localStorage.getItem('auth')) || {};
+    const useremail = authData.email;
+    const userId = authData.id;
     const [subscribing, setSubscribing] = useState(false);
     // Android doesn't need installing for push to work at all - this is
     // only shown as a separate, purely optional nudge once notifications
@@ -55,11 +64,20 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
 
     // iOS has no equivalent "Install" button - installing is the manual
     // Share -> Add to Home Screen steps shown below, and the only way to
-    // pick the thread back up afterward is the pending flag consumed by
-    // Layout.jsx on the next standalone launch (see
-    // markIosInstallRepromptPending's own comment).
-    const handleIosInstructionsAcknowledge = () => {
-        markIosInstallRepromptPending();
+    // pick the thread back up afterward is this account-level flag,
+    // checked by Layout.jsx on the next standalone launch. Saved on the
+    // server (not localStorage) because a Home Screen web app gets its
+    // own isolated storage, separate from the regular Safari tab this
+    // screen is shown in - a client-side flag set here would never be
+    // visible once relaunched from the Home Screen icon.
+    const handleIosInstructionsAcknowledge = async () => {
+        try {
+            await Axios.post(`${baseURL}/push/set-ios-reprompt-pending.php`, { user_id: userId });
+        } catch (err) {
+            // Worst case, the "Well done!" follow-up just doesn't fire
+            // for this one attempt - Manage Notifications is still
+            // there to turn push on by hand.
+        }
         onDismiss();
     };
 
@@ -81,9 +99,16 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
     } else if (showIosInstallPrompt) {
         content = (
             <>
-                <p className="mb-2">Add WordGAMLE to your Home Screen for quick access and to enable Notifications.</p>
+                <p className="mb-2">
+                    For <strong>quick access</strong> and in order to <strong>enable Notifications</strong>, add WordGAMLE to
+                    your <strong>Home Screen</strong>. Here's how:
+                </p>
+                <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+                    While on the WordGAMLE site, tap the bottom menu and click <strong>Share</strong>, then{' '}
+                    <strong>Options</strong>, then <strong>Add to Home Screen</strong>.
+                </p>
                 <p className="text-muted mb-3" style={{ fontSize: '0.9rem' }}>
-                    Tap Share on your browser's menu, then <strong>Add to Home Screen</strong>. Once added, open WordGAMLE from your Home Screen icon.
+                    Once added, <strong>open WordGAMLE from your Home Screen</strong> icon.
                 </p>
                 <Button variant="outline-secondary" size="sm" onClick={handleIosInstructionsAcknowledge}>
                     Got it
@@ -104,10 +129,12 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
         );
     }
 
+    const displayTitle = showIosInstallPrompt ? IOS_INSTALL_TITLE : title;
+
     if (as === 'banner') {
         return (
             <Alert variant="light" className="border shadow-sm mb-3">
-                {title && <div className="fw-bold mb-1">{title}</div>}
+                {displayTitle && <div className="fw-bold mb-1">{displayTitle}</div>}
                 {content}
             </Alert>
         );
@@ -116,7 +143,7 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
     return (
         <Modal show onHide={onDismiss} centered>
             <Modal.Body>
-                {title && <h5 className="mb-3">{title}</h5>}
+                {displayTitle && <h5 className="mb-3">{displayTitle}</h5>}
                 {content}
             </Modal.Body>
         </Modal>

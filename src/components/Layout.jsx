@@ -6,7 +6,7 @@ import CasaGate from './CasaGate';
 import { SITE_PASSWORD_ENABLED } from '../config/sitePassword';
 import { usePushSoftAsk } from '../context/PushSoftAskContext';
 import PushSoftAskPrompt from './PushSoftAsk/PushSoftAskPrompt';
-import { isRunningStandalone, consumeIosInstallRepromptPending } from '../utils/pushNotifications';
+import { isRunningStandalone } from '../utils/pushNotifications';
 
 // Login must stay reachable while locked - it's how someone with a real
 // account (but an unrecognized browser/device) gets in without needing to
@@ -51,15 +51,23 @@ const Layout = ({ children }) => {
   // Picks up right where any of the four soft-asks below left off, for
   // an iPhone Gamler who followed the "Add to Home Screen" instructions
   // and is now opening WordGAMLE from the Home Screen icon for the
-  // first time - see markIosInstallRepromptPending's own comment and
-  // Push_Notification_Opt-In_Touchpoints.pdf's "Well done!" step. Needs
-  // no userId/login check the way the migration check above does - the
-  // pending flag itself only ever gets set from inside an already-
-  // logged-in soft-ask.
+  // first time - see Push_Notification_Opt-In_Touchpoints.pdf's "Well
+  // done!" step. This flag lives on the server (not localStorage)
+  // because a Home Screen web app gets its own isolated storage,
+  // separate from the Safari tab the install instructions were shown
+  // in and the flag was set from - a client-side flag would never be
+  // visible once relaunched standalone from the Home Screen icon.
   useEffect(() => {
-    if (isRunningStandalone() && consumeIosInstallRepromptPending()) {
-      triggerIosReprompt();
-    }
+    if (!isRunningStandalone()) return;
+    const userId = JSON.parse(localStorage.getItem('auth') || 'null')?.id;
+    if (!userId) return;
+    Axios.get(`${baseURL}/push/check-ios-reprompt.php`, { params: { user_id: userId } })
+      .then((res) => {
+        if (res.data?.showIosReprompt) {
+          triggerIosReprompt();
+        }
+      })
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Computed synchronously (not via useEffect) so an already-unlocked
@@ -114,7 +122,7 @@ const Layout = ({ children }) => {
       {!showGate && activeSoftAsk === 'ios-reprompt' && (
         <PushSoftAskPrompt
           as="modal"
-          title="Well done!"
+          title="Boom!"
           body="Now you're all set for reminders and Group updates. You can opt out any time."
           enableLabel="Enable Notifications"
           dismissLabel="Maybe Later"
