@@ -99,6 +99,33 @@ export async function hasActivePushSubscription() {
     }
 }
 
+// Whether the Gamler CURRENTLY LOGGED IN has their own saved
+// subscription matching this browser's PushManager subscription - unlike
+// hasActivePushSubscription() above, which only knows the browser holds
+// *some* subscription (quite possibly saved under a different account,
+// on a shared device several Gamlers log into), this confirms the
+// server actually has a row for this specific account. Without this
+// distinction, once any one account on a device subscribes, every other
+// account that ever logs in on that same browser would see "already
+// enabled" and never get an Enable button to click - leaving it with no
+// subscription of its own, forever.
+export async function hasAccountPushSubscription(baseURL, useremail) {
+    if (!isPushSupported() || !useremail) return false;
+    try {
+        const registration = await navigator.serviceWorker.getRegistration();
+        if (!registration) return false;
+        const subscription = await registration.pushManager.getSubscription();
+        if (!subscription) return false;
+        const res = await axios.post(`${baseURL}/push/check-subscription.php`, {
+            useremail,
+            endpoint: subscription.endpoint,
+        });
+        return !!(res.data.status === 'success' && res.data.subscribed);
+    } catch (e) {
+        return false;
+    }
+}
+
 // The reverse of subscribeToPush: removes THIS device's subscription
 // only (both locally and from the backend), leaving any other device's
 // subscription for the same account untouched.

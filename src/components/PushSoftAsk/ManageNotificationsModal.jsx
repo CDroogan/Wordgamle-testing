@@ -7,7 +7,7 @@ import {
     isIosNotStandalone,
     isAndroidNotStandalone,
     getNotificationPermission,
-    hasActivePushSubscription,
+    hasAccountPushSubscription,
     subscribeToPush,
 } from '../../utils/pushNotifications';
 import { hasInstallPromptAvailable, showInstallPrompt } from '../../utils/installPrompt';
@@ -72,7 +72,7 @@ function ManageNotificationsModal({ show, onHide }) {
         let cancelled = false;
         setLoading(true);
         (async () => {
-            const active = await hasActivePushSubscription();
+            const active = await hasAccountPushSubscription(baseURL, USER_AUTH_DATA?.email);
             await loadPreferences();
             if (!cancelled) {
                 setPushEnabled(active);
