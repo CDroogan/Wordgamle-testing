@@ -1026,6 +1026,26 @@ const handleClickAward = async (e, groupId, game, userId, msgId, msgFrom, winner
                   (bannerImg ? `<br>${bannerImg}` : '');
               }
 
+              // "X has played, Y still yet to play": this message is
+              // visible to every current member with this game selected
+              // (not just receiver_ids, which only gates the push side),
+              // so the one Gamler actually named as "still yet to play"
+              // sees it too - with a plain name swap, that read as "You
+              // still yet to play," which works for a third person but
+              // reads as broken grammar once it's "You." Rebuilt to match
+              // the wording already used for this same Gamler's own push
+              // notification instead of just swapping the name.
+              if (msg.msg_from === "game_played" && processedMessage.includes("<strong>You</strong>")) {
+                const parts = processedMessage.split("<br>");
+                if (parts.length >= 3) {
+                  const gameDisplay =
+                    msg.game_name.charAt(0).toUpperCase() + msg.game_name.slice(1) +
+                    (msg.game_name === "phrazle" && msg.period ? ` (${msg.period})` : "");
+                  processedMessage =
+                    `${parts[0]}<br>${parts[1]}<br>Get your ${gameDisplay} on \u2013 you're the only Group Member yet to play!`;
+                }
+              }
+
               return (
                 <Link
                   onClick={(e) =>
