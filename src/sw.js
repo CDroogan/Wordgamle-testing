@@ -43,12 +43,19 @@ self.addEventListener('push', (event) => {
         data: { url: data.url || '/' },
     };
 
-    // Optional per-notification banner image (a Gamler's own avatar, an
-    // award banner) - the server only includes this field for
-    // notification types that actually have one (see
-    // push/_push_helpers.php and each game's create-score.php), so
-    // most pushes simply omit it and fall back to the default icon
-    // above, same as before this existed.
+    // Optional avatar override for the small icon (replaces the default
+    // WordGAMLE logo with the Gamler's own profile photo) - distinct
+    // from the large banner image below. A full-size photo rendered as
+    // that large banner looked stretched/odd for a small square avatar,
+    // especially on desktop, so avatars use this smaller slot instead.
+    if (data.icon) {
+        options.icon = data.icon;
+    }
+
+    // Optional large banner image (an Award graphic) - the server only
+    // includes this field for notification types that actually have
+    // one (see push/_push_helpers.php and each game's create-score.php),
+    // so most pushes simply omit it.
     if (data.image) {
         options.image = data.image;
     }
