@@ -26,27 +26,8 @@ const isAlreadyUnlocked = () => {
 
 const Layout = ({ children }) => {
   const location = useLocation();
-  const { activeSoftAsk, dismiss, triggerMigration, triggerIosReprompt } = usePushSoftAsk();
+  const { activeSoftAsk, dismiss, triggerIosReprompt } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
-
-  // Checked once per app load (not tied to any specific page or action)
-  // since a Gamler who stays logged in for weeks might never hit the
-  // login endpoint again - this is the most reliable "they're back and
-  // doing something" moment available. The backend itself is the one
-  // that decides eligibility (pre-existing account, not yet shown) and
-  // marks it seen, so this is safe to call on every load.
-  useEffect(() => {
-    const userId = JSON.parse(localStorage.getItem('auth') || 'null')?.id;
-    if (!userId) return;
-    Axios.get(`${baseURL}/push/check-migration-soft-ask.php`, { params: { user_id: userId } })
-      .then((res) => {
-        if (res.data?.showMigrationSoftAsk) {
-          triggerMigration();
-        }
-      })
-      .catch(() => {});
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Picks up right where any of the four soft-asks below left off, for
   // an iPhone Gamler who followed the "Add to Home Screen" instructions

@@ -9,9 +9,10 @@ import PhrazlesModal from './Modals/PhrazleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
 import { getPhrazlePeriod, isPhrazleGraceActive, getPreviousPhrazlePeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
+import { checkMigrationSoftAsk } from '../../../utils/pushNotifications';
 
 function GamesLayout() {
-  const { triggerFirstScore } = usePushSoftAsk();
+  const { triggerFirstScore, triggerMigration } = usePushSoftAsk();
   const baseURL = import.meta.env.VITE_BASE_URL;
   const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
   const { username: loginUsername, email: loginUserEmail } = USER_AUTH_DATA;
@@ -188,6 +189,10 @@ function GamesLayout() {
         if (res.data.status === 'success') {
           if (res.data.totalScoreCount === 1) {
             triggerFirstScore();
+          } else {
+            checkMigrationSoftAsk(baseURL, USER_AUTH_DATA.id).then((show) => {
+              if (show) triggerMigration();
+            });
           }
           if (typeof updateStatsChart === 'function') {
             updateStatsChart();

@@ -34,6 +34,26 @@ export function isAndroidNotStandalone() {
     return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent) && !isRunningStandalone();
 }
 
+// The one-time "Congrats on being one of the first Gamlers!" migration
+// soft-ask (for accounts that predate push notifications entirely) used
+// to be checked on every app load, regardless of whether the Gamler was
+// doing anything - which meant someone who uses the site daily usually
+// burned through this one-time prompt on some ordinary visit long
+// before ever actually entering a score, with nothing to connect the
+// prompt to. Checked instead from the same moment as the "first score"
+// soft-ask (score entry success, in every GameLayout/PlayService file),
+// so this now only ever appears right after an action, the same as
+// every other soft-ask.
+export async function checkMigrationSoftAsk(baseURL, userId) {
+    if (!userId) return false;
+    try {
+        const res = await axios.get(`${baseURL}/push/check-migration-soft-ask.php`, { params: { user_id: userId } });
+        return !!res.data?.showMigrationSoftAsk;
+    } catch (e) {
+        return false;
+    }
+}
+
 // Safe to call even where the Notification API doesn't exist at all
 // (older browsers, or iOS before it's installed) - callers shouldn't
 // need their own typeof guard just to read this.

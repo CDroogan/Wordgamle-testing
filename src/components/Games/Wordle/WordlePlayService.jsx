@@ -8,9 +8,10 @@ import WordleModal from './Modals/WordleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
 import { getWordleGameNumber, isDailyGraceActive, getPreviousDailyPeriodEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, textHasGameNumber } from '../../../utils/gracePeriod';
 import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
+import { checkMigrationSoftAsk } from '../../../utils/pushNotifications';
 
 function WordlePlayService({ updateStatsChart, groupId, gameName  }) {
-    const { triggerFirstScore } = usePushSoftAsk();
+    const { triggerFirstScore, triggerMigration } = usePushSoftAsk();
     const baseURL = import.meta.env.VITE_BASE_URL;
     const USER_AUTH_DATA = JSON.parse(localStorage.getItem('auth')) || {};
     const { username: loginUsername, email: loginUserEmail } = USER_AUTH_DATA;
@@ -168,6 +169,10 @@ function WordlePlayService({ updateStatsChart, groupId, gameName  }) {
                 if (res.data.status === 'success') {
                     if (res.data.totalScoreCount === 1) {
                         triggerFirstScore();
+                    } else {
+                        checkMigrationSoftAsk(baseURL, userId).then((show) => {
+                            if (show) triggerMigration();
+                        });
                     }
                     if (typeof updateStatsChart === 'function') {
                         updateStatsChart();
