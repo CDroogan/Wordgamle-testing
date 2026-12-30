@@ -24,11 +24,16 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
   // fields. Starts from selectedMember so the modal isn't empty while
   // this loads.
   const [profile, setProfile] = useState(selectedMember);
+  // Some members' avatar files are missing/broken on disk even though a
+  // filename is on record (not just "no avatar set" at all) - caught via
+  // the <img>'s own onError below, same fallback either way.
+  const [avatarBroken, setAvatarBroken] = useState(false);
 
   const canShowFriendControls = friendshipEnabled && viewerId && selectedMember?.id && String(viewerId) !== String(selectedMember.id);
 
   useEffect(() => {
     setProfile(selectedMember);
+    setAvatarBroken(false);
     if (!show || !selectedMember?.id) return;
     Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: selectedMember.id } })
       .then((res) => {
@@ -182,12 +187,13 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
       <Modal.Body className="text-center">
         {profile ? (
           <>
-            {profile.avatar ? (
+            {profile.avatar && !avatarBroken ? (
               <img
                 src={`${baseURL}/user/uploads/${profile.avatar}`}
                 alt="Avatar"
                 className="rounded-circle mb-3"
                 style={{ width: '100px', height: '100px', objectFit: 'cover' }}
+                onError={() => setAvatarBroken(true)}
               />
             ) : (
               <div
