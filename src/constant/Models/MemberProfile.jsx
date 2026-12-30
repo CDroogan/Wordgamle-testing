@@ -16,8 +16,29 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
   const [loading, setLoading] = useState(false);
   const [confirmingUnfriend, setConfirmingUnfriend] = useState(false);
   const [finalConfirmingUnfriend, setFinalConfirmingUnfriend] = useState(false);
+  // Each of this modal's several callers (GameFeed, Group Chat, Group
+  // Stats, Group Info, GamleFriends...) builds selectedMember from its
+  // own, separate query - rather than teaching all of them about the
+  // Privacy Please preference, this fetches the authoritative profile
+  // fresh from the one place that already serves exactly these public
+  // fields. Starts from selectedMember so the modal isn't empty while
+  // this loads.
+  const [profile, setProfile] = useState(selectedMember);
 
   const canShowFriendControls = friendshipEnabled && viewerId && selectedMember?.id && String(viewerId) !== String(selectedMember.id);
+
+  useEffect(() => {
+    setProfile(selectedMember);
+    if (!show || !selectedMember?.id) return;
+    Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: selectedMember.id } })
+      .then((res) => {
+        if (res.data.success) {
+          setProfile((prev) => ({ ...prev, ...res.data.user }));
+        }
+      })
+      .catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [show, selectedMember?.id, baseURL]);
 
   useEffect(() => {
     setConfirmingUnfriend(false);
@@ -159,21 +180,26 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
         <Modal.Title>Member Profile</Modal.Title>
       </Modal.Header>
       <Modal.Body className="text-center">
-        {selectedMember ? (
+        {profile ? (
           <>
-            <img
-              src={
-                selectedMember.avatar
-                  ? `${baseURL}/user/uploads/${selectedMember.avatar}`
-                  : `${baseURL}/user/uploads/defalut_avatar.png`
-              }
-              alt="Avatar"
-              className="rounded-circle mb-3"
-              style={{ width: '100px', height: '100px', objectFit: 'cover' }}
-            />
+            {profile.avatar ? (
+              <img
+                src={`${baseURL}/user/uploads/${profile.avatar}`}
+                alt="Avatar"
+                className="rounded-circle mb-3"
+                style={{ width: '100px', height: '100px', objectFit: 'cover' }}
+              />
+            ) : (
+              <div
+                className="rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center border border-dark"
+                style={{ width: '100px', height: '100px', fontSize: '2.5rem' }}
+              >
+                {profile.username?.charAt(0).toUpperCase()}
+              </div>
+            )}
 
-            <p className="text-muted">@{selectedMember.username}</p>
-            <h5>{selectedMember.first_name} {selectedMember.last_name}</h5>
+            <p className="text-muted">@{profile.username}</p>
+            {!profile.hide_full_name && <h5>{profile.first_name} {profile.last_name}</h5>}
 
             {canShowFriendControls && relationship && (
               <div className="mt-3">

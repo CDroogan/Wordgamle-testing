@@ -21,6 +21,7 @@ function Registerform() {
     const [confirmpassword, setConfirmpassword] = useState('');
     const [avatar, setAvatar] = useState(null);
     const [previewUrl, setPreviewUrl] = useState('');
+    const [hideFullName, setHideFullName] = useState(false);
     const [errors, setErrors] = useState({});
     const [touched, setTouched] = useState({});
     const navigate = useNavigate();
@@ -247,6 +248,7 @@ function Registerform() {
         formData.append('confirmpassword', confirmpassword);
         formData.append('avatar', avatar);
         formData.append('createdAt', createdAt);
+        formData.append('hideFullName', hideFullName ? 'true' : 'false');
 
         if (groupId) {
             formData.append('groupId', groupId);
@@ -599,6 +601,22 @@ function Registerform() {
                                         <img src={previewUrl} alt="Profile Preview" style={{ width: '50px', height: '50px', objectFit: 'cover' }} />
                                     </div>
                                 )}
+
+                                <Form.Group className="mb-3">
+                                    <Form.Check
+                                        type="checkbox"
+                                        id="hide-full-name"
+                                        checked={hideFullName}
+                                        onChange={(e) => setHideFullName(e.target.checked)}
+                                        label={
+                                            <span>
+                                                Privacy Please! Don't show my Full Name in my <span style={{ color: '#0d6efd' }}>Member Profile</span>.
+                                                <br />
+                                                <span className="text-muted" style={{ fontSize: '0.85rem' }}>*GamleName will always be shown.</span>
+                                            </span>
+                                        }
+                                    />
+                                </Form.Group>
                             </Col>
                             {groupId && (
                             <Col xs={12}>
