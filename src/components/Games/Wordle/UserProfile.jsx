@@ -496,31 +496,21 @@ function UserProfile() {
                         </div>
                     )}
 
-                    {/* Placeholder for now - a real per-Gamler notification
-                        management page is a planned future feature. */}
-                    <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => setShowNotificationsSoon(true)}>
-                        Manage Notifications
-                    </Button>
                     <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => setShowSettings(true)}>
                         Profile Settings
+                    </Button>
+                    <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => setShowNotificationsSoon(true)}>
+                        Manage Notifications
                     </Button>
                     <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => navigate('/gamle-friends')}>
                         GamleFriends
                     </Button>
-
-                    {/* Pinned to the bottom of the page, same layout as the
-                        mockup - Manage Account and PMs sit in their own
-                        footer row instead of stacking with the buttons
-                        above, since both are more "exit the profile page"
-                        actions than profile-editing ones. */}
-                    <div className="mt-auto d-flex justify-content-between gap-2 pt-4">
-                        <Button className="btn btn-hero-lg btn-hero-success" onClick={() => setShowManage(true)}>
-                            Manage Account
-                        </Button>
-                        <Button className="btn btn-hero-lg btn-hero-success" onClick={() => navigate('/private-messages')}>
-                            Private Messages
-                        </Button>
-                    </div>
+                    <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => navigate('/private-messages')}>
+                        Private Messages
+                    </Button>
+                    <Button className="btn btn-block btn-hero-lg btn-hero-success mt-2 w-100" onClick={() => setShowManage(true)}>
+                        Manage Account
+                    </Button>
                 </Col>
             </Row>
 
