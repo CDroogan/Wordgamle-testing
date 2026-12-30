@@ -49,6 +49,17 @@ function GroupsAdminList() {
           <div className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
             Captain: {group.captain_first_name} {group.captain_last_name} ({group.captain_username})
           </div>
+          <div className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
+            {/* created_at is stored as the creating Gamler's own local
+                wall-clock time (not UTC), so this is parsed and
+                formatted with no timezone conversion at all - any
+                conversion here would shift the calendar date depending
+                on the viewer's own timezone instead of showing the same
+                date it was actually created on. */}
+            Created: {group.created_at
+              ? new Date(group.created_at.split(' ')[0] + 'T00:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+              : 'Unknown'}
+          </div>
           <div className="fw-bold mb-1" style={{ fontSize: '0.85rem' }}>
             Members ({group.members.length}):
           </div>
