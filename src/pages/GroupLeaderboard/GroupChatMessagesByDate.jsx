@@ -57,6 +57,7 @@ function GroupChatMessagesByDate({ gameName, messages, userId, baseURL, highligh
 
   const handleShowProfile = (msg) => {
     setSelectedMember({
+      id: msg.user_id,
       username: msg.username,
       avatar: msg.avatar,
       first_name: msg.first_name,

@@ -20,6 +20,7 @@ const GetGroupMessagesModal = ({ groupId, gameName, periodDate, periodType, user
 
   const handleShowProfile = (msg) => {
     setSelectedMember({
+      id: msg.user_id,
       username: msg.username,
       avatar: msg.avatar,
       first_name: msg.first_name,

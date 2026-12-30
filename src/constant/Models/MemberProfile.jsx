@@ -13,11 +13,14 @@ import { FaUpload } from 'react-icons/fa';
 // page itself.
 function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friendshipEnabled = false, onRelationshipChange }) {
   const navigate = useNavigate();
+  // Not every caller's selectedMember uses the same id field - GroupInfo's
+  // member list, for one, calls it member_id rather than id.
+  const memberId = selectedMember?.id ?? selectedMember?.member_id;
   // Not every caller passes viewerId (only GamleFriends does, for the
   // friend controls below) - reading the logged-in account directly
   // means this works regardless of which page opened the modal.
   const loggedInUserId = JSON.parse(localStorage.getItem('auth') || 'null')?.id;
-  const isOwnProfile = selectedMember?.id && String(loggedInUserId) === String(selectedMember.id);
+  const isOwnProfile = memberId && String(loggedInUserId) === String(memberId);
 
   const handleUploadClick = () => {
     onHide();
@@ -43,13 +46,13 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
   // the <img>'s own onError below, same fallback either way.
   const [avatarBroken, setAvatarBroken] = useState(false);
 
-  const canShowFriendControls = friendshipEnabled && viewerId && selectedMember?.id && String(viewerId) !== String(selectedMember.id);
+  const canShowFriendControls = friendshipEnabled && viewerId && memberId && String(viewerId) !== String(memberId);
 
   useEffect(() => {
     setProfile(selectedMember);
     setAvatarBroken(false);
-    if (!show || !selectedMember?.id) return;
-    Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: selectedMember.id } })
+    if (!show || !memberId) return;
+    Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: memberId } })
       .then((res) => {
         if (res.data.success) {
           setProfile((prev) => ({ ...prev, ...res.data.user }));
@@ -57,7 +60,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [show, selectedMember?.id, baseURL]);
+  }, [show, memberId, baseURL]);
 
   useEffect(() => {
     setConfirmingUnfriend(false);
@@ -70,7 +73,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
     const fetchRelationship = async () => {
       try {
         const res = await Axios.get(`${baseURL}/friends/get-relationship.php`, {
-          params: { user_id: viewerId, other_id: selectedMember.id },
+          params: { user_id: viewerId, other_id: memberId },
         });
         if (res.data.status === 'success') {
           setRelationship(res.data.relationship);
@@ -82,7 +85,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
       }
     };
     fetchRelationship();
-  }, [show, selectedMember?.id, viewerId, friendshipEnabled]);
+  }, [show, memberId, viewerId, friendshipEnabled]);
 
   const notifyChange = () => {
     if (onRelationshipChange) onRelationshipChange();
@@ -93,7 +96,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
     try {
       const res = await Axios.post(`${baseURL}/friends/send-request.php`, {
         sender_id: viewerId,
-        receiver_id: selectedMember.id,
+        receiver_id: memberId,
         frontendBaseUrl: window.location.origin,
       });
       if (res.data.status === 'success') {
@@ -176,7 +179,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
     try {
       const res = await Axios.post(`${baseURL}/friends/unfriend.php`, {
         user_id: viewerId,
-        friend_id: selectedMember.id,
+        friend_id: memberId,
       });
       if (res.data.status === 'success') {
         setRelationship('none');
