@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Form, Button, InputGroup, Modal } from 'react-bootstrap';
 import Axios from "axios";
 import { toast } from 'react-toastify';
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import Logo from '../../../Logo.png';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { FaPencilAlt, FaUpload } from 'react-icons/fa';
@@ -26,6 +26,7 @@ function UserProfile() {
     const [password, setPassword] = useState("");
     const [confirmpassword, setConfirmpassword] = useState("");
     const navigate = useNavigate();
+    const location = useLocation();
     const [showPassword, setShowPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const cropperRef = useRef(null);
@@ -111,6 +112,20 @@ function UserProfile() {
         };
         if (loginuserEmail) fetchUserData();
     }, [loginuserEmail]);
+
+    // Lets the Member Profile popup's upload icon (shown on a Gamler's
+    // own letter-avatar, when they have no photo yet) land here with the
+    // file picker already open, rather than making them find and click
+    // the upload icon again themselves. A plain click() on the real
+    // input - same one the upload-icon-label already triggers by hand -
+    // since the file input must exist in the DOM for that to work, this
+    // only fires once, after this page's own first render.
+    useEffect(() => {
+        if (location.state?.autoTriggerUpload) {
+            document.getElementById('profilePicInput')?.click();
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // Pending Invitations: accept/decline now live here instead of the
     // bell dropdown, so a Gamler always has one obvious place to deal

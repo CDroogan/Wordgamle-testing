@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { Modal, Button, Spinner } from 'react-bootstrap';
+import { useNavigate } from 'react-router-dom';
 import Axios from 'axios';
 import { toast } from 'react-toastify';
+import { FaUpload } from 'react-icons/fa';
 
 // GamleFriends-related props (viewerId, friendshipEnabled) are all
 // optional and default to off, so every existing caller (GameFeed,
@@ -10,6 +12,18 @@ import { toast } from 'react-toastify';
 // / Friend+Manage controls - currently only done from the GamleFriends
 // page itself.
 function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friendshipEnabled = false, onRelationshipChange }) {
+  const navigate = useNavigate();
+  // Not every caller passes viewerId (only GamleFriends does, for the
+  // friend controls below) - reading the logged-in account directly
+  // means this works regardless of which page opened the modal.
+  const loggedInUserId = JSON.parse(localStorage.getItem('auth') || 'null')?.id;
+  const isOwnProfile = selectedMember?.id && String(loggedInUserId) === String(selectedMember.id);
+
+  const handleUploadClick = () => {
+    onHide();
+    navigate('/edit-profile', { state: { autoTriggerUpload: true } });
+  };
+
   const [relationship, setRelationship] = useState(null);
   const [requestId, setRequestId] = useState(null);
   const [mutualCount, setMutualCount] = useState(0);
@@ -187,22 +201,39 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
       <Modal.Body className="text-center">
         {profile ? (
           <>
-            {profile.avatar && !avatarBroken ? (
-              <img
-                src={`${baseURL}/user/uploads/${profile.avatar}`}
-                alt="Avatar"
-                className="rounded-circle mb-3"
-                style={{ width: '100px', height: '100px', objectFit: 'cover' }}
-                onError={() => setAvatarBroken(true)}
-              />
-            ) : (
-              <div
-                className="rounded-circle mb-3 mx-auto d-flex align-items-center justify-content-center border border-dark"
-                style={{ width: '100px', height: '100px', fontSize: '2.5rem' }}
-              >
-                {profile.username?.charAt(0).toUpperCase()}
-              </div>
-            )}
+            <div style={{ position: 'relative', display: 'inline-block' }} className="mb-3">
+              {profile.avatar && !avatarBroken ? (
+                <img
+                  src={`${baseURL}/user/uploads/${profile.avatar}`}
+                  alt="Avatar"
+                  className="rounded-circle"
+                  style={{ width: '100px', height: '100px', objectFit: 'cover' }}
+                  onError={() => setAvatarBroken(true)}
+                />
+              ) : (
+                <div
+                  className="rounded-circle mx-auto d-flex align-items-center justify-content-center border border-dark"
+                  style={{ width: '100px', height: '100px', fontSize: '2.5rem' }}
+                >
+                  {profile.username?.charAt(0).toUpperCase()}
+                </div>
+              )}
+              {/* Only when it's your own profile and there's no photo yet
+                  (a letter avatar is showing) - lands on Edit Profile with
+                  the file picker already open, same as clicking the
+                  upload icon there by hand. */}
+              {isOwnProfile && (!profile.avatar || avatarBroken) && (
+                <Button
+                  variant="primary"
+                  className="rounded-circle d-flex align-items-center justify-content-center p-0"
+                  style={{ position: 'absolute', bottom: '0', right: '0', width: '32px', height: '32px' }}
+                  onClick={handleUploadClick}
+                  title="Upload a profile picture"
+                >
+                  <FaUpload size={14} color="#ffffff" />
+                </Button>
+              )}
+            </div>
 
             <p className="text-muted">@{profile.username}</p>
             {!profile.hide_full_name && <h5>{profile.first_name} {profile.last_name}</h5>}
