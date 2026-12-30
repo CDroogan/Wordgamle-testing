@@ -104,7 +104,7 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
                     your <strong>Home Screen</strong>. Here's how:
                 </p>
                 <p className="text-muted mb-2" style={{ fontSize: '0.9rem' }}>
-                    While on the WordGAMLE site, tap the bottom menu and click <strong>Share</strong>, then{' '}
+                    While on the WordGAMLE site, tap your browser's bottom menu and click <strong>Share</strong>, then{' '}
                     <strong>Options</strong>, then <strong>Add to Home Screen</strong>.
                 </p>
                 <p className="text-muted mb-3" style={{ fontSize: '0.9rem' }}>
