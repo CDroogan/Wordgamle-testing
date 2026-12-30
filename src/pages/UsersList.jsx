@@ -40,11 +40,13 @@ function UsersList() {
       name: 'Name',
       selector: row => `${row.first_name} ${row.last_name} (${row.username})`,
       sortable: true,
+      wrap: true,
     },
     {
       name: 'Email',
       selector: row => row.email,
       sortable: true,
+      wrap: true,
     },
     
     {
