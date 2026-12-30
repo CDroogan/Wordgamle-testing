@@ -113,6 +113,10 @@ function ManageNotificationsModal({ show, onHide }) {
 
     const handleToggleGeneral = async (key, nextValue) => {
         if (!pushEnabled) {
+            if (needsInstallFirst) {
+                toast.error('Push Notifications cannot be enabled until WordGAMLE is added to your Home Screen.');
+                return;
+            }
             handleEnable();
             return;
         }
@@ -131,6 +135,10 @@ function ManageNotificationsModal({ show, onHide }) {
 
     const handleToggleGroup = async (key, nextValue) => {
         if (!pushEnabled) {
+            if (needsInstallFirst) {
+                toast.error('Push Notifications cannot be enabled until WordGAMLE is added to your Home Screen.');
+                return;
+            }
             handleEnable();
             return;
         }
@@ -171,7 +179,12 @@ function ManageNotificationsModal({ show, onHide }) {
                     </div>
                 ) : (
                     <>
-                        {needsInstallFirst ? (
+                        <p className="text-muted mb-3" style={{ fontSize: '0.85rem' }}>
+                            Opt in or out of any Push Notification below at any time. These are separate from your Bell
+                            Notifications and emails, which you'll always keep receiving.
+                        </p>
+
+                        {needsInstallFirst && (
                             <div className="mb-3 p-3 border rounded bg-light">
                                 <p className="mb-2">
                                     In order to <strong>Enable Notifications</strong>, you'll need to add WordGAMLE to
@@ -185,14 +198,9 @@ function ManageNotificationsModal({ show, onHide }) {
                                     Once added, <strong>open WordGAMLE from your Home Screen</strong> icon.
                                 </p>
                             </div>
-                        ) : (
-                        <>
-                        <p className="text-muted mb-3" style={{ fontSize: '0.85rem' }}>
-                            Opt in or out of any Push Notification below at any time. These are separate from your Bell
-                            Notifications and emails, which you'll always keep receiving.
-                        </p>
+                        )}
 
-                        {!pushEnabled && isPushSupported() && (
+                        {!pushEnabled && !needsInstallFirst && isPushSupported() && (
                             <div className="mb-3 p-3 border rounded bg-light">
                                 <Button variant="primary" size="sm" onClick={handleEnable} disabled={enabling} className="me-2">
                                     {enabling ? 'Turning On...' : 'Enable Notifications'}
@@ -206,7 +214,7 @@ function ManageNotificationsModal({ show, onHide }) {
                             </div>
                         )}
 
-                        {!pushEnabled && !isPushSupported() && (
+                        {!pushEnabled && !needsInstallFirst && !isPushSupported() && (
                             <p className="text-danger mb-3" style={{ fontSize: '0.9rem' }}>
                                 Push notifications are not supported in this browser.
                             </p>
@@ -256,8 +264,6 @@ function ManageNotificationsModal({ show, onHide }) {
                                     />
                                 ))}
                             </>
-                        )}
-                        </>
                         )}
                     </>
                 )}
