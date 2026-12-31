@@ -311,7 +311,7 @@ const handleInviteFriends = () => shareInviteFriends({
                           <p>{userData.email}</p>
                         </div>
                         <div className="user-profile-button d-flex justify-content-center gap-2 mt-2">
-                          <Button onClick={() => editUser(userData.name, userData.username, userData.email, userData.id, true)}>Edit</Button>
+                          <Button onClick={() => editUser(userData.name, userData.username, userData.email, userData.id, true)}>My Account</Button>
                           <Button onClick={logout}>Logout</Button>
                         </div>
                       </div>
