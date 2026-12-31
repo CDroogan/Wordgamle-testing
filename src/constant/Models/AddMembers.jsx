@@ -15,13 +15,14 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
   const [searchInput, setSearchInput] = useState("");
   const [newGamlerName, setNewGamlerName] = useState("");
   const [hasSentOnce, setHasSentOnce] = useState(false);
+  const [loadingExisting, setLoadingExisting] = useState(false);
+  const [loadingNewGamler, setLoadingNewGamler] = useState(false);
   const userAuthData = JSON.parse(localStorage.getItem('auth')) || {};
   const loggedInUserId = String(userAuthData.id || "");
   const loggedInUsername = userAuthData.username || "";
   const inviterFullName = userAuthData.firstname && userAuthData.lastname
     ? `${userAuthData.firstname} ${userAuthData.lastname}`
     : (loggedInUsername || 'A friend');
-  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const fetchGroups = async () => {
@@ -113,7 +114,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
       return;
     }
 
-    setLoading(true);
+    setLoadingExisting(true);
     try {
       const invitations = selectedMembers.map(member => ({
         group_id: groupId,
@@ -133,7 +134,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
     } catch (error) {
       toast.error("Failed to send invitations.");
     } finally {
-      setLoading(false);
+      setLoadingExisting(false);
     }
   };
 
@@ -144,7 +145,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
       return;
     }
 
-    setLoading(true);
+    setLoadingNewGamler(true);
     try {
       const res = await Axios.post(`${baseURL}/groups/create-site-invite.php`, {
         group_id: groupId,
@@ -172,7 +173,7 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
     } catch (error) {
       toast.error("Failed to send invitation.");
     } finally {
-      setLoading(false);
+      setLoadingNewGamler(false);
     }
   };
 
@@ -243,14 +244,14 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
             </div>
           </Form.Group>
 
-          <Button type="button" variant="primary" className="mb-3" onClick={handleSendExistingMembersInvites} disabled={loading}>
-            {loading ? (
+          <Button type="button" variant="primary" className="mb-3" onClick={handleSendExistingMembersInvites} disabled={loadingExisting}>
+            {loadingExisting ? (
               <>
                 <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                 Sending...
               </>
             ) : (
-              "Send Invitations"
+              "Send Invitation(s)"
             )}
           </Button>
 
@@ -274,14 +275,14 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
           )}
 
           {allowNewGamlerInvite && (
-            <Button type="button" variant="primary" onClick={handleSendNewGamlerInvite} disabled={loading}>
-              {loading ? (
+            <Button type="button" variant="primary" onClick={handleSendNewGamlerInvite} disabled={loadingNewGamler}>
+              {loadingNewGamler ? (
                 <>
                   <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
                   Sending...
                 </>
               ) : (
-                "Send Invitations"
+                "Send Invitation"
               )}
             </Button>
           )}
