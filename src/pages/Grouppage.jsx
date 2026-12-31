@@ -5,8 +5,8 @@ import Axios from 'axios';
 import { toast } from 'react-toastify';
 import MemberGameSelections from './MemberGameSelections';
 import SelectScoringMethod from './SelectScoringMethod';
-import GameNotificationToggle from './GameNotificationToggle';
 import GroupGameChat from './GroupLeaderboard/GroupGameChat';
+import AddMembers from '../constant/Models/AddMembers';
 import dayjs from 'dayjs';
 // import InviteGroupAndSite from './InviteGroupAndSite';
 
@@ -27,6 +27,7 @@ function GroupPage() {
     const [group, setGroup] = useState(null);
     const [isCaptain, setIsCaptain] = useState(false);
     const [selectedGames, setSelectedGames] = useState([]);
+    const [showMemberForm, setShowMemberForm] = useState(false);
 
     useEffect(() => {
         const fetchGroupDetails = async () => {
@@ -114,6 +115,14 @@ function GroupPage() {
                     <Button className="px-5 mb-3" onClick={goToGroupInfo}>
                         Group Info
                     </Button>
+                    {isCaptain && (
+                        <>
+                            <br />
+                            <Button className="px-5 mb-3" onClick={() => setShowMemberForm(true)}>
+                                Add Group Members
+                            </Button>
+                        </>
+                    )}
                     <h5 className="pb-3">Group Leaderboards</h5>
 
                     <Row>
@@ -146,7 +155,14 @@ function GroupPage() {
 
             <MemberGameSelections leaderboardText={leaderboardText} />
             {isCaptain && <SelectScoringMethod  leaderboardText={leaderboardText}/>}
-            <GameNotificationToggle/>
+
+            <AddMembers
+                showForm={showMemberForm}
+                handleFormClose={() => setShowMemberForm(false)}
+                groupName={group.name}
+                groupId={group.id}
+                allowNewGamlerInvite
+            />
         </Container>
     );
 }
