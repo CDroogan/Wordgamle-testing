@@ -84,6 +84,18 @@ function ManageNotificationsModal({ show, onHide }) {
 
     const needsInstallFirst = isIosNotStandalone();
 
+    // The same server-side flag PushSoftAskPrompt's "Got it" sets after
+    // its own install instructions - without it, someone who discovers
+    // the need to install by coming straight to this page (rather than
+    // via one of the automatic soft-asks) would add WordGAMLE to their
+    // Home Screen, relaunch, and never get picked back up, since nothing
+    // here would have told the server to expect that. See
+    // check-ios-reprompt.php for where this gets read and cleared.
+    useEffect(() => {
+        if (!show || !needsInstallFirst || !userId) return;
+        Axios.post(`${baseURL}/push/set-ios-reprompt-pending.php`, { user_id: userId }).catch(() => {});
+    }, [show, needsInstallFirst, userId, baseURL]);
+
     // Shared by the big "Enable Notifications" button and by clicking any
     // individual checkbox while notifications aren't on yet - either way
     // the result is the same real subscription, with nothing yet opted
