@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Container, Row, Col, Form, Button, InputGroup, Modal } from 'react-bootstrap';
 import Axios from "axios";
 import { toast } from 'react-toastify';
-import { useNavigate, useLocation } from "react-router-dom";
+import { useNavigate, useLocation, Link } from "react-router-dom";
 import Logo from '../../../Logo.png';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import { FaPencilAlt, FaUpload } from 'react-icons/fa';
@@ -25,6 +25,12 @@ function UserProfile() {
     const [rawImage, setRawImage] = useState(null); // original file preview
     const [password, setPassword] = useState("");
     const [confirmpassword, setConfirmpassword] = useState("");
+    // Confirms identity before saving ANY change on this page (not just a
+    // password change) - separate from password/confirmpassword above,
+    // which stay optional and only matter if actually setting a NEW
+    // password.
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [showCurrentPassword, setShowCurrentPassword] = useState(false);
     const navigate = useNavigate();
     const location = useLocation();
     const [showPassword, setShowPassword] = useState(false);
@@ -367,13 +373,17 @@ function UserProfile() {
         if (password && password !== confirmpassword) {
             newErrors.confirmpassword = "Passwords do not match";
         }
+        if (!currentPassword) {
+            newErrors.currentPassword = "Enter your current password to save changes";
+        }
 
         setErrors(newErrors);
         if (Object.keys(newErrors).length > 0) return;
-        
+
         try {
             const formData = new FormData();
             formData.append("id", userData.id);
+            formData.append("currentPassword", currentPassword);
             formData.append("firstName", firstName);
             formData.append("lastName", lastName);
             formData.append("username", username);
@@ -389,6 +399,7 @@ function UserProfile() {
 
             if (response.data.status === "success") {
                 toast.success("Profile updated successfully!");
+                setCurrentPassword('');
                 // Same fresh-read fix as cropImage's save above.
                 const currentAuth = JSON.parse(localStorage.getItem('auth')) || {};
                 localStorage.setItem("auth", JSON.stringify({
@@ -685,6 +696,26 @@ function UserProfile() {
                                     </span>
                                 }
                             />
+                        </Form.Group>
+
+                        <Form.Group className="mt-4">
+                            <Form.Label>Enter your current password to save changes</Form.Label>
+                            <InputGroup>
+                                <Form.Control
+                                    type={showCurrentPassword ? "text" : "password"}
+                                    placeholder="Current password"
+                                    value={currentPassword}
+                                    onChange={(e) => setCurrentPassword(e.target.value)}
+                                    isInvalid={!!errors.currentPassword}
+                                />
+                                <InputGroup.Text>
+                                    <i className={showCurrentPassword ? "fa fa-eye-slash" : "fa fa-eye"} onClick={() => setShowCurrentPassword(!showCurrentPassword)}></i>
+                                </InputGroup.Text>
+                            </InputGroup>
+                            {errors.currentPassword && <div style={{ color: "red" }}>{errors.currentPassword}</div>}
+                            <div className="mt-1">
+                                <Link to="/reset-password" className="small">Forgot your password?</Link>
+                            </div>
                         </Form.Group>
 
                         <Button className="btn btn-block btn-hero-lg btn-hero-success mt-4 w-100" type="submit">
