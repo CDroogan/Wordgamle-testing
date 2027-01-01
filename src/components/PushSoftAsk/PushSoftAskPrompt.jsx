@@ -39,6 +39,16 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
     const handleEnable = async () => {
         if (isIosNotStandalone()) {
             setShowIosInstallPrompt(true);
+            // Set as soon as the install instructions are shown, not only
+            // if "Got it" is later tapped - the instructions themselves
+            // send the person away to Safari's Share menu to actually
+            // install, and there's no guarantee they come back and tap
+            // anything here first (they may swipe away mid-read, close
+            // the modal some other way, or just get interrupted). Setting
+            // it here instead means the "Boom!" follow-up still fires on
+            // their next standalone relaunch no matter how they leave
+            // this screen.
+            Axios.post(`${baseURL}/push/set-ios-reprompt-pending.php`, { user_id: userId }).catch(() => {});
             return;
         }
         setSubscribing(true);
@@ -62,22 +72,10 @@ function PushSoftAskPrompt({ as, title, body, enableLabel, dismissLabel, onDismi
         onDismiss();
     };
 
-    // iOS has no equivalent "Install" button - installing is the manual
-    // Share -> Add to Home Screen steps shown below, and the only way to
-    // pick the thread back up afterward is this account-level flag,
-    // checked by Layout.jsx on the next standalone launch. Saved on the
-    // server (not localStorage) because a Home Screen web app gets its
-    // own isolated storage, separate from the regular Safari tab this
-    // screen is shown in - a client-side flag set here would never be
-    // visible once relaunched from the Home Screen icon.
-    const handleIosInstructionsAcknowledge = async () => {
-        try {
-            await Axios.post(`${baseURL}/push/set-ios-reprompt-pending.php`, { user_id: userId });
-        } catch (err) {
-            // Worst case, the "Well done!" follow-up just doesn't fire
-            // for this one attempt - Manage Notifications is still
-            // there to turn push on by hand.
-        }
+    // The reprompt-pending flag itself is already set the moment the
+    // install instructions are shown (see handleEnable above) - this just
+    // closes the modal once the person has read them.
+    const handleIosInstructionsAcknowledge = () => {
         onDismiss();
     };
 
