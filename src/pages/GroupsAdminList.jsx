@@ -9,14 +9,14 @@ function GroupsAdminList() {
   const [groups, setGroups] = useState([]);
 
   useEffect(() => {
-    Axios.get(`${baseURL}/groups/get-all-groups-with-members.php`)
+    Axios.get(`${baseURL}/groups/get-all-groups-with-members.php`, { params: { user_id: userId } })
       .then((response) => {
         setGroups(response.data.groups || []);
       })
       .catch((error) => {
         console.error('Error fetching groups:', error);
       });
-  }, [baseURL]);
+  }, [baseURL, userId]);
 
   const handleDeleteGroup = async (group) => {
     if (!window.confirm(`Delete "${group.name}"? This cannot be undone.`)) return;
