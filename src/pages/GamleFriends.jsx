@@ -170,7 +170,11 @@ function GamleFriends() {
                       style={{ width: '32px', height: '32px', objectFit: 'cover' }}
                     />
                     <div className="flex-grow-1">
-                      <strong>{request.sender_first_name} {request.sender_last_name}</strong> ({request.sender_username})
+                      {request.sender_hide_full_name ? (
+                        <strong>{request.sender_username}</strong>
+                      ) : (
+                        <><strong>{request.sender_first_name} {request.sender_last_name}</strong> ({request.sender_username})</>
+                      )}
                     </div>
                     <Button size="sm" variant="success" className="me-2" onClick={() => handleAcceptFriendRequest(request)}>
                       Accept
@@ -206,7 +210,7 @@ function GamleFriends() {
                   >
                     <MemberAvatar avatar={user.avatar} username={user.username} baseURL={baseURL} size={32} className="me-2" />
                     <div style={{ minWidth: 0 }}>
-                      <div>{user.first_name} {user.last_name} ({user.username})</div>
+                      <div>{user.hide_full_name ? user.username : `${user.first_name} ${user.last_name} (${user.username})`}</div>
                       <div className="text-muted" style={{ fontSize: '0.85rem' }}>
                         {statusLine(relationshipLabel(user), user.mutual_count)}
                       </div>
@@ -231,7 +235,7 @@ function GamleFriends() {
                 >
                   <MemberAvatar avatar={friend.avatar} username={friend.username} baseURL={baseURL} size={32} className="me-2" />
                   <div style={{ minWidth: 0 }}>
-                    <div>{friend.first_name} {friend.last_name} ({friend.username})</div>
+                    <div>{friend.hide_full_name ? friend.username : `${friend.first_name} ${friend.last_name} (${friend.username})`}</div>
                     <div className="text-muted" style={{ fontSize: '0.85rem' }}>
                       {statusLine('Friend', friend.mutual_count)}
                     </div>
@@ -254,7 +258,7 @@ function GamleFriends() {
                   >
                     <MemberAvatar avatar={request.avatar} username={request.username} baseURL={baseURL} size={32} className="me-2" />
                     <div style={{ minWidth: 0 }} className="flex-grow-1">
-                      <div>{request.first_name} {request.last_name} ({request.username})</div>
+                      <div>{request.hide_full_name ? request.username : `${request.first_name} ${request.last_name} (${request.username})`}</div>
                       <div className="text-muted" style={{ fontSize: '0.85rem' }}>
                         {statusLine('Request Sent', request.mutual_count)}
                       </div>
