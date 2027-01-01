@@ -9,6 +9,7 @@ import axios from "axios";
 import { Button } from "react-bootstrap";
 import { toast } from "react-toastify";
 import MemberProfile from "../../constant/Models/MemberProfile";
+import MemberAvatar from "../../components/MemberAvatar";
 import ReactionBar from "../../components/ReactionBar";
 import MentionTextarea from "../../components/MentionTextarea";
 import { renderWithMentions } from "../../utils/mentions";
@@ -208,15 +209,7 @@ function GroupChatMessagesByDate({ gameName, messages, userId, baseURL, highligh
                     style={{ cursor: "pointer" }}
                     onClick={() => handleShowProfile(msg)}
                   >
-                    <img
-                      src={msg.avatar ? `${baseURL}/user/uploads/${msg.avatar}` : `${baseURL}/user/uploads/default_avatar.png`}
-                      alt="avatar"
-                      className="rounded-circle me-2"
-                      width="24"
-                      height="24"
-                      onError={(e) => { e.target.onerror = null; e.target.src = `${baseURL}/user/uploads/default_avatar.png`; }}
-                      style={{ objectFit: "cover", border: "2px solid #0d6efd" }}
-                    />
+                    <MemberAvatar avatar={msg.avatar} username={msg.username} baseURL={baseURL} size={24} className="me-2" />
                     <span className="small fw-bold text-primary">
                       {msg.username || `User ${msg.user_id}`}
                     </span>

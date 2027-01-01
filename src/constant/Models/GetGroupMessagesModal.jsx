@@ -4,6 +4,7 @@ import axios from 'axios';
 import dayjs from "dayjs";
 import GroupChatInput from "../../pages/GroupLeaderboard/GroupChatInput"; // ✅ import input box
 import MemberProfile from "./MemberProfile";
+import MemberAvatar from "../../components/MemberAvatar";
 import { usePushSoftAsk } from "../../context/PushSoftAskContext";
 
 const GetGroupMessagesModal = ({ groupId, gameName, periodDate, periodType, userId, archive }) => {
@@ -160,17 +161,13 @@ const GetGroupMessagesModal = ({ groupId, gameName, periodDate, periodType, user
                 {messages.map((msg, index) => (
                   <li key={index} className="mb-3">
                     <div className="d-flex align-items-center">
-                      <img
-                        src={
-                          msg.avatar
-                            ? `${baseURL}/user/uploads/${msg.avatar}`
-                            : `${baseURL}/user/uploads/defalut_avatar.png`
-                        }
-                        width={40}
-                        height={40}
-                        className="rounded-circle me-2"
+                      <MemberAvatar
+                        avatar={msg.avatar}
+                        username={msg.username}
+                        baseURL={baseURL}
+                        size={40}
+                        className="me-2"
                         onClick={() => handleShowProfile(msg)}
-                        style={{ cursor: "pointer", border: "2px solid #0d6efd" }}
                       />
                       <strong
                         className="text-primary"

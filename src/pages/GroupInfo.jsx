@@ -9,6 +9,7 @@ import GroupModal from '../constant/Models/GroupModal';
 import GroupExitConfirmModal from '../constant/Models/GroupExitConfirmModal';
 import GroupDeleteConfirmModal from '../constant/Models/GroupDeleteConfirmModal';
 import MemberProfile from '../constant/Models/MemberProfile';
+import MemberAvatar from '../components/MemberAvatar';
 import { FaTrash } from 'react-icons/fa';
 import InviteGroupandSite from './InviteGroupAndSite';
 import GroupDeletePreference from '../constant/Models/GroupDeletePreference';
@@ -26,10 +27,6 @@ function GroupInfo() {
     const [group, setGroup] = useState(null);
     const [captainid, setCaptainId] = useState(null);
     const [members, setMembers] = useState([]);
-    // Some members' avatar files are missing/broken on disk even though a
-    // filename is on record (not just "no avatar set" at all) - caught via
-    // the <img>'s own onError below, same fallback either way.
-    const [brokenAvatars, setBrokenAvatars] = useState({});
     const [scoringMethod, setScoringMethod] = useState([]);
     const [showModal, setShowModal] = useState(false);  // Modal state
     const [groupname, setGroupname] = useState('');
@@ -277,22 +274,7 @@ function GroupInfo() {
                         <Col xs={4} md={4} lg={4} className="text-center text-md-start">
                             <div onClick={() => handleShowProfile(member)} style={{ cursor: 'pointer' }}>
                                 <div style={{ position: 'relative', display: 'inline-block' }}>
-                                    {member.avatar && !brokenAvatars[member.member_id] ? (
-                                        <img
-                                        src={`${baseURL}/user/uploads/${member.avatar}`}
-                                        alt="Profile"
-                                        className="rounded-circle mb-1"
-                                        style={{ width: '50px', height: '50px', objectFit: 'cover', border: '2px solid #0d6efd' }}
-                                        onError={() => setBrokenAvatars((prev) => ({ ...prev, [member.member_id]: true }))}
-                                        />
-                                    ) : (
-                                        <div
-                                        className="rounded-circle mb-1 d-flex align-items-center justify-content-center"
-                                        style={{ width: '50px', height: '50px', border: '2px solid #0d6efd', fontSize: '1.25rem' }}
-                                        >
-                                        {member.username?.charAt(0).toUpperCase()}
-                                        </div>
-                                    )}
+                                    <MemberAvatar avatar={member.avatar} username={member.username} baseURL={baseURL} size={50} className="mb-1" />
                                     {!!member.is_paused && (
                                     <span
                                     className="badge bg-danger"
@@ -423,26 +405,7 @@ function GroupInfo() {
                                     <Row key={i} className="align-items-center mb-3">
                                         {/* Avatar */}
                                         <Col xs="auto">
-                                        {invite.avatar && !brokenAvatars[`invite-${i}`] ? (
-                                            <img
-                                                src={`${baseURL}/user/uploads/${invite.avatar}`}
-                                                alt="Profile"
-                                                className="rounded-circle"
-                                                style={{
-                                                width: "30px",
-                                                height: "30px",
-                                                objectFit: "cover",
-                                                }}
-                                                onError={() => setBrokenAvatars((prev) => ({ ...prev, [`invite-${i}`]: true }))}
-                                            />
-                                        ) : (
-                                            <div
-                                                className="rounded-circle d-flex align-items-center justify-content-center"
-                                                style={{ width: "30px", height: "30px", border: "1px solid #ccc", fontSize: "0.9rem" }}
-                                            >
-                                                {invite.username?.charAt(0).toUpperCase()}
-                                            </div>
-                                        )}
+                                        <MemberAvatar avatar={invite.avatar} username={invite.username} baseURL={baseURL} size={30} />
                                         </Col>
 
                                         {/* Name & username */}

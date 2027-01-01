@@ -9,6 +9,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { FaImage, FaTimes } from 'react-icons/fa';
 import ReactionBar from './ReactionBar';
 import MemberProfile from '../constant/Models/MemberProfile';
+import MemberAvatar from './MemberAvatar';
 import MentionTextarea from './MentionTextarea';
 import SpoilerAlertPicker from './SpoilerAlertPicker';
 import AudienceSelector, { getAudienceMeta } from './AudienceSelector';
@@ -678,12 +679,7 @@ function GameFeed({ userId, baseURL, focusPostId }) {
           <AudienceBadge audience={post.audience} size={32} top="1rem" right={isSpoiler ? '3.2rem' : '1rem'} />
           {isSpoiler && <SpoilerBadge item={post} size={32} top="1rem" />}
           <div className="d-flex align-items-center mb-2" style={{ cursor: 'pointer' }} onClick={() => handleMentionClick(post.username)}>
-            <img
-              src={post.avatar ? `${baseURL}/user/uploads/${post.avatar}` : `${baseURL}/user/uploads/default_avatar.png`}
-              alt="avatar"
-              className="rounded-circle me-2"
-              style={{ width: '32px', height: '32px', objectFit: 'cover', border: '2px solid #0d6efd' }}
-            />
+            <MemberAvatar avatar={post.avatar} username={post.username} baseURL={baseURL} size={32} className="me-2" />
             <div>
               <div className="fw-bold">{post.username}</div>
               <div className="text-muted" style={{ fontSize: '0.7rem' }}>
@@ -761,11 +757,12 @@ function GameFeed({ userId, baseURL, focusPostId }) {
                 return (
                 <div key={c.id} className="d-flex mb-2" style={{ position: 'relative' }}>
                   {isCommentSpoiler && <SpoilerBadge item={c} size={24} top="0" />}
-                  <img
-                    src={c.avatar ? `${baseURL}/user/uploads/${c.avatar}` : `${baseURL}/user/uploads/default_avatar.png`}
-                    alt="avatar"
-                    className="rounded-circle me-2 flex-shrink-0"
-                    style={{ width: '24px', height: '24px', objectFit: 'cover', border: '2px solid #0d6efd', cursor: 'pointer' }}
+                  <MemberAvatar
+                    avatar={c.avatar}
+                    username={c.username}
+                    baseURL={baseURL}
+                    size={24}
+                    className="me-2"
                     onClick={() => handleMentionClick(c.username)}
                   />
                   <div style={{ whiteSpace: 'pre-wrap' }}>

@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Container, Row, Col, Form, ListGroup, Button } from 'react-bootstrap';
 import Axios from 'axios';
+import MemberAvatar from '../components/MemberAvatar';
 import { toast } from 'react-toastify';
 import MemberProfile from '../constant/Models/MemberProfile';
 
@@ -203,12 +204,7 @@ function GamleFriends() {
                     onClick={() => openProfile(user)}
                     className="d-flex align-items-center"
                   >
-                    <img
-                      src={user.avatar ? `${baseURL}/user/uploads/${user.avatar}` : `${baseURL}/user/uploads/defalut_avatar.png`}
-                      alt=""
-                      className="rounded-circle me-2 flex-shrink-0"
-                      style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                    />
+                    <MemberAvatar avatar={user.avatar} username={user.username} baseURL={baseURL} size={32} className="me-2" />
                     <div style={{ minWidth: 0 }}>
                       <div>{user.first_name} {user.last_name} ({user.username})</div>
                       <div className="text-muted" style={{ fontSize: '0.85rem' }}>
@@ -233,12 +229,7 @@ function GamleFriends() {
                   onClick={() => openProfile(friend)}
                   className="d-flex align-items-center"
                 >
-                  <img
-                    src={friend.avatar ? `${baseURL}/user/uploads/${friend.avatar}` : `${baseURL}/user/uploads/defalut_avatar.png`}
-                    alt=""
-                    className="rounded-circle me-2 flex-shrink-0"
-                    style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                  />
+                  <MemberAvatar avatar={friend.avatar} username={friend.username} baseURL={baseURL} size={32} className="me-2" />
                   <div style={{ minWidth: 0 }}>
                     <div>{friend.first_name} {friend.last_name} ({friend.username})</div>
                     <div className="text-muted" style={{ fontSize: '0.85rem' }}>
@@ -261,12 +252,7 @@ function GamleFriends() {
                     onClick={() => openProfile(request)}
                     className="d-flex align-items-center"
                   >
-                    <img
-                      src={request.avatar ? `${baseURL}/user/uploads/${request.avatar}` : `${baseURL}/user/uploads/defalut_avatar.png`}
-                      alt=""
-                      className="rounded-circle me-2 flex-shrink-0"
-                      style={{ width: '32px', height: '32px', objectFit: 'cover' }}
-                    />
+                    <MemberAvatar avatar={request.avatar} username={request.username} baseURL={baseURL} size={32} className="me-2" />
                     <div style={{ minWidth: 0 }} className="flex-grow-1">
                       <div>{request.first_name} {request.last_name} ({request.username})</div>
                       <div className="text-muted" style={{ fontSize: '0.85rem' }}>

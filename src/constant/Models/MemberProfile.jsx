@@ -215,8 +215,15 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
                 />
               ) : (
                 <div
-                  className="rounded-circle mx-auto d-flex align-items-center justify-content-center border border-dark"
-                  style={{ width: '100px', height: '100px', fontSize: '2.5rem' }}
+                  className="rounded-circle mx-auto d-flex align-items-center justify-content-center"
+                  style={{
+                    width: '100px',
+                    height: '100px',
+                    fontSize: '2.5rem',
+                    border: '2px solid #330072',
+                    color: '#330072',
+                    fontFamily: "'Playfair Display', serif",
+                  }}
                 >
                   {profile.username?.charAt(0).toUpperCase()}
                 </div>

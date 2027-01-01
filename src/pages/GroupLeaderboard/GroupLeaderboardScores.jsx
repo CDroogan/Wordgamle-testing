@@ -10,6 +10,7 @@ import PhrazlePlayService from '../../components/Games/Phrazle/PhrazlePlayServic
 import Phrazlegame from '../../components/Games/Phrazle/Phrazlegame';
 import QuordlePlayService from '../../components/Games/Quordle/QuordlePlayService';
 import OctordlePlayService from '../../components/Games/Octordle/OctordlePlayService';
+import MemberAvatar from '../../components/MemberAvatar';
 
 function GroupLeaderboardScores({ setLatestJoinDate, setSelectedMember, setShowProfile }) {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -516,18 +517,7 @@ const getPeriod = (createdat) => {
                                             return (
                                                 <Row key={index} className="justify-content-between align-items-center py-2 px-3 mb-2 rounded bg-light shadow-sm">
                                                 <Col xs={3} className="d-flex align-items-center gap-2">
-                                                    <div onClick={() => handleShowProfile(data)} style={{ cursor: 'pointer' }}>
-                                                    <img
-                                                        src={
-                                                        data.avatar
-                                                            ? `${baseURL}/user/uploads/${data.avatar}`
-                                                            : `${baseURL}/user/uploads/default_avatar.png`
-                                                        }
-                                                        alt="Profile"
-                                                        className="rounded-circle mb-1"
-                                                        style={{ width: '35px', height: '35px', objectFit: 'cover', border: '2px solid #0d6efd' }}
-                                                    />
-                                                    </div>
+                                                    <MemberAvatar avatar={data.avatar} username={data.username} baseURL={baseURL} size={35} className="mb-1" onClick={() => handleShowProfile(data)} />
                                                 </Col>
 
                                                 <Col xs={4} className="text-start fw-semibold text-primary" onClick={() => handleShowProfile(data)} style={{ cursor: 'pointer' }}>
@@ -717,18 +707,7 @@ const getPeriod = (createdat) => {
                                                         >
                                                             {/* Avatar */}
                                                             <Col xs={3} className="d-flex align-items-center gap-2">
-                                                                <div onClick={() => handleShowProfile(data)} style={{ cursor: 'pointer' }}>
-                                                                    <img
-                                                                        src={
-                                                                            data.avatar
-                                                                                ? `${baseURL}/user/uploads/${data.avatar}`
-                                                                                : `${baseURL}/user/uploads/default_avatar.png`
-                                                                        }
-                                                                        alt="Profile"
-                                                                        className="rounded-circle mb-1"
-                                                                        style={{ width: '35px', height: '35px', objectFit: 'cover', border: '2px solid #0d6efd' }}
-                                                                    />
-                                                                </div>
+                                                                <MemberAvatar avatar={data.avatar} username={data.username} baseURL={baseURL} size={35} className="mb-1" onClick={() => handleShowProfile(data)} />
                                                             </Col>
 
                                                             {/* Username */}
