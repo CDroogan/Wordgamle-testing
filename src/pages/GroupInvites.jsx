@@ -912,7 +912,11 @@ const handleClickAward = async (e, groupId, game, userId, msgId, msgFrom, winner
                   <div className="msg-row">
                     <div className="msg-left">
                       <div className="fw-bold mb-1">Friend Request!</div>
-                      <strong>{request.sender_first_name} {request.sender_last_name} ({request.sender_username})</strong>{' '}
+                      <strong>
+                        {request.sender_hide_full_name
+                          ? request.sender_username
+                          : `${request.sender_first_name} ${request.sender_last_name} (${request.sender_username})`}
+                      </strong>{' '}
                       <img
                         src={request.sender_avatar ? `${baseURL}/user/uploads/${request.sender_avatar}` : `${baseURL}/user/uploads/default_avatar.png`}
                         alt=""

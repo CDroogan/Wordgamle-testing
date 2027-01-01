@@ -227,7 +227,9 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
                 })
                 .map(user => ({
                   value: user.id,
-                  label: `${user.first_name} ${user.last_name} (${user.username})`,
+                  label: user.hide_full_name
+                    ? user.username
+                    : `${user.first_name} ${user.last_name} (${user.username})`,
                   avatar: user.avatar,
                 }))}
               value={selectedMembers}

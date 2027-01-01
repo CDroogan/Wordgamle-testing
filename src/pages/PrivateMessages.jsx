@@ -16,8 +16,9 @@ const formatMessageTime = (utcString) => dayjs.utc(utcString).tz(viewerTimezone)
 const formatLastDate = (utcString) => dayjs.utc(utcString).tz(viewerTimezone).format('M/D/YY');
 
 // "First Last (username)" per participant, comma-joined - matches the
-// mockup exactly, including for a group DM with 3+ people.
-const participantLabel = (p) => `${p.first_name} ${p.last_name} (${p.username})`;
+// mockup exactly, including for a group DM with 3+ people. Just the
+// GamleName, no parenthetical, for anyone with Privacy Please on.
+const participantLabel = (p) => (p.hide_full_name ? p.username : `${p.first_name} ${p.last_name} (${p.username})`);
 const displayName = (participants) => participants.map(participantLabel).join(', ');
 
 const avatarUrlFor = (baseURL, avatar) => (avatar ? `${baseURL}/user/uploads/${avatar}` : `${baseURL}/user/uploads/default_avatar.png`);
@@ -141,7 +142,7 @@ function RecipientPicker({ baseURL, userId, selected, onChange, placeholder }) {
               .filter((u) => !selected.some((s) => s.id === u.id))
               .map((user) => (
                 <ListGroup.Item key={user.id} action onClick={() => addRecipient(user)}>
-                  {user.first_name} {user.last_name} ({user.username})
+                  {user.hide_full_name ? user.username : `${user.first_name} ${user.last_name} (${user.username})`}
                 </ListGroup.Item>
               ))
           )}
@@ -384,7 +385,7 @@ function PrivateMessages() {
             >
               {thread.messages.length === 0 ? (
                 <p className="text-muted text-center mt-3">
-                  Send {thread.participants.map((p) => p.first_name).join(', ')} a message to start the conversation.
+                  Send {thread.participants.map((p) => (p.hide_full_name ? p.username : p.first_name)).join(', ')} a message to start the conversation.
                 </p>
               ) : (
                 thread.messages.map((m) => {
@@ -423,7 +424,7 @@ function PrivateMessages() {
               <Form.Control
                 as="textarea"
                 rows={3}
-                placeholder={`Send ${thread.participants.map((p) => p.first_name).join(', ')} a message...`}
+                placeholder={`Send ${thread.participants.map((p) => (p.hide_full_name ? p.username : p.first_name)).join(', ')} a message...`}
                 value={draftText}
                 onChange={(e) => setDraftText(e.target.value)}
                 onKeyDown={handleComposerKeyDown}

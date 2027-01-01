@@ -410,10 +410,14 @@ function GroupInfo() {
 
                                         {/* Name & username */}
                                         <Col>
-                                        <strong>
-                                            {invite.first_name} {invite.last_name}
-                                        </strong>
-                                        <br />
+                                        {!invite.hide_full_name && (
+                                            <>
+                                            <strong>
+                                                {invite.first_name} {invite.last_name}
+                                            </strong>
+                                            <br />
+                                            </>
+                                        )}
                                         <small className="text-muted">@{invite.username}</small>
                                         </Col>
                                         {/* Delete Icon */}

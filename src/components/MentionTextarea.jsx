@@ -179,7 +179,7 @@ function MentionTextarea({ value, onChange, placeholder, minRows, maxRows, baseU
               />
               <span>
                 <span className="home-popup-link">{u.username}</span>
-                {(u.first_name || u.last_name) && (
+                {!u.hide_full_name && (u.first_name || u.last_name) && (
                   <span className="text-muted ms-1" style={{ fontSize: '0.75rem' }}>
                     ({u.first_name} {u.last_name})
                   </span>
