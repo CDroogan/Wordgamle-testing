@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import { Link } from 'react-router-dom';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import Logo from '../Logo.png';
+import { identifyUser } from '../utils/analytics';
 
 function Loginform() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -49,6 +50,7 @@ function Loginform() {
                 .then(res => {
                     if (res.data.status === 'success') {
                         localStorage.setItem('auth', JSON.stringify(res.data));
+                        identifyUser(res.data);
                         navigate("/");
                     } else {
                         toast.error("Invalid username/email or password!");

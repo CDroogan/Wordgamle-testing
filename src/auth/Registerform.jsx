@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import WordGamleLogo from '../WordleTitleLogo.png';
 import { useNavigate } from "react-router-dom";
 import { useLocation } from 'react-router-dom';
+import { identifyUser } from '../utils/analytics';
 
 function Registerform() {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -313,6 +314,7 @@ function Registerform() {
                     console.log(loginRes.data);
                     if (loginRes.data.status === 'success' && loginRes.data) {
                         localStorage.setItem('auth', JSON.stringify(loginRes.data));
+                        identifyUser(loginRes.data);
                         // Landing on the Profile page (instead of Home) puts
                         // the new pending group invite - and its Accept
                         // button - directly in front of them, rather than

@@ -8,6 +8,9 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { registerSW } from 'virtual:pwa-register';
 import { captureInstallPrompt } from './utils/installPrompt';
+import { initAnalytics } from './utils/analytics';
+
+initAnalytics();
 
 // Force an already-open tab to pick up a new deploy right away instead of
 // silently continuing to run whatever version was cached when it was

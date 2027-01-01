@@ -8,6 +8,7 @@ import axios from 'axios';
 import GroupInvites from '../../pages/GroupInvites';
 import FeedbackButton from '../../pages/FeedbackButton';
 import { shareInviteFriends } from '../../utils/inviteFriends';
+import { resetAnalytics } from '../../utils/analytics';
 // import useNotificationSettings from '../../pages/hook/useNotificationSettings';
 
 
@@ -87,7 +88,8 @@ const Headerbar = ({ locked = false }) => {
     event.preventDefault();
     setShow(false);
     localStorage.removeItem('auth');
-    setUserData({}); 
+    resetAnalytics();
+    setUserData({});
     navigate('/login');
     setNotificationMessage('You have successfully logged out.');
     setShowNotification(true);  // Show notification when user logs out
