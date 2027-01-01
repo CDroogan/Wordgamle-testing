@@ -39,8 +39,12 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
   // Privacy Please preference, this fetches the authoritative profile
   // fresh from the one place that already serves exactly these public
   // fields. Starts from selectedMember so the modal isn't empty while
-  // this loads.
-  const [profile, setProfile] = useState(selectedMember);
+  // this loads - hide_full_name defaults to true (hidden) rather than
+  // inheriting selectedMember's usual undefined, since no caller ever
+  // actually carries that field - showing the real name by default for
+  // the brief moment before the fetch below resolves, then retracting
+  // it, would still count as the name being shown.
+  const [profile, setProfile] = useState({ ...selectedMember, hide_full_name: true });
   // Some members' avatar files are missing/broken on disk even though a
   // filename is on record (not just "no avatar set" at all) - caught via
   // the <img>'s own onError below, same fallback either way.
@@ -49,7 +53,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
   const canShowFriendControls = friendshipEnabled && viewerId && memberId && String(viewerId) !== String(memberId);
 
   useEffect(() => {
-    setProfile(selectedMember);
+    setProfile({ ...selectedMember, hide_full_name: true });
     setAvatarBroken(false);
     if (!show || !memberId) return;
     Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: memberId } })
