@@ -261,7 +261,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
 
                 {relationship === 'friends' && confirmingUnfriend && !finalConfirmingUnfriend && (
                   <>
-                    <p className="mb-2">Would you like to unfriend {selectedMember.first_name}?</p>
+                    <p className="mb-2">Would you like to unfriend {profile.username}?</p>
                     <Button variant="secondary" size="sm" className="me-2" onClick={() => setConfirmingUnfriend(false)}>
                       Cancel
                     </Button>
@@ -273,7 +273,7 @@ function MemberProfile({ show, onHide, selectedMember, baseURL, viewerId, friend
 
                 {relationship === 'friends' && finalConfirmingUnfriend && (
                   <>
-                    <p className="mb-2">Are you sure you want to unfriend {selectedMember.first_name}?</p>
+                    <p className="mb-2">Are you sure you want to unfriend {profile.username}?</p>
                     <Button variant="secondary" size="sm" className="me-2" disabled={loading} onClick={() => setFinalConfirmingUnfriend(false)}>
                       Cancel
                     </Button>
