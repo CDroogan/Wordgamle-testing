@@ -1,12 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import Axios from 'axios';
-import { Button } from 'react-bootstrap';
+import { Button, ButtonGroup } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 
 function GroupsAdminList() {
   const baseURL = import.meta.env.VITE_BASE_URL;
   const userId = JSON.parse(localStorage.getItem('auth'))?.id;
   const [groups, setGroups] = useState([]);
+  const [sortMode, setSortMode] = useState('alphabetical'); // 'alphabetical' | 'chronological'
 
   useEffect(() => {
     Axios.get(`${baseURL}/groups/get-all-groups-with-members.php`, { params: { user_id: userId } })
@@ -32,13 +33,38 @@ function GroupsAdminList() {
     }
   };
 
+  // created_at is the creating Gamler's own local wall-clock time (not
+  // UTC, see the same note below) - swapping the space for 'T' is just
+  // to get a reliably-parsed Date out of it for sorting, same idea as
+  // the display line's own date-only parse.
+  const sortedGroups = [...groups].sort((a, b) => {
+    if (sortMode === 'alphabetical') {
+      return a.name.localeCompare(b.name);
+    }
+    return new Date(b.created_at?.replace(' ', 'T')) - new Date(a.created_at?.replace(' ', 'T'));
+  });
+
   return (
     <div className="container mt-5">
       <h3 className="mb-4">Groups List</h3>
-      <div className="mb-3">
+      <div className="mb-3 d-flex align-items-center gap-3">
         <span className="badge bg-primary">Groups: {groups.length}</span>
+        <ButtonGroup size="sm">
+          <Button
+            variant={sortMode === 'alphabetical' ? 'primary' : 'outline-primary'}
+            onClick={() => setSortMode('alphabetical')}
+          >
+            Alphabetical
+          </Button>
+          <Button
+            variant={sortMode === 'chronological' ? 'primary' : 'outline-primary'}
+            onClick={() => setSortMode('chronological')}
+          >
+            Chronological (Newest First)
+          </Button>
+        </ButtonGroup>
       </div>
-      {groups.map((group) => (
+      {sortedGroups.map((group) => (
         <div key={group.id} className="border rounded p-3 mb-3 bg-white">
           <div className="d-flex justify-content-between align-items-start">
             <h5 className="mb-1">{group.name}</h5>
