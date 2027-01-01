@@ -271,7 +271,7 @@ function GroupInfo() {
                     style={{ flexWrap: 'nowrap' }}
                     >
                         {/* Avatar and username */}
-                        <Col xs={4} md={4} lg={4} className="text-center text-md-start">
+                        <Col xs={4} md={4} lg={4} className="text-center">
                             <div onClick={() => handleShowProfile(member)} style={{ cursor: 'pointer' }}>
                                 <div style={{ position: 'relative', display: 'inline-block' }}>
                                     <MemberAvatar avatar={member.avatar} username={member.username} baseURL={baseURL} size={50} className="mb-1" />
