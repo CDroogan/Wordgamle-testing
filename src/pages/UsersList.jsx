@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import Axios from 'axios';
 import DataTable from 'react-data-table-component';
-import moment from 'moment';
+import moment from 'moment-timezone';
 
 function UsersList() {
   const baseURL = import.meta.env.VITE_BASE_URL;
@@ -61,8 +61,17 @@ function UsersList() {
     {
       name: 'Registered',
       selector: row => row.createdAt,
+      // createdAt is stored as a true UTC instant (signup sends
+      // new Date().toISOString()) but with no 'Z'/offset in the string
+      // MySQL hands back - moment(), with no .utc(), would otherwise
+      // read those digits as the ADMIN's OWN browser timezone instead of
+      // UTC, silently showing the wrong time for anyone not in UTC
+      // themselves. .utc(...) parses it correctly as UTC first, then
+      // .tz('America/New_York') converts to Eastern, automatically
+      // accounting for the EST/EDT switch on any given date - never a
+      // fixed offset.
       cell: row => row.createdAt && row.createdAt !== '0000-00-00 00:00:00'
-        ? moment(row.createdAt).format('MMM D, YYYY h:mm A')
+        ? moment.utc(row.createdAt).tz('America/New_York').format('MMM D, YYYY h:mm A z')
         : '-',
       sortable: true,
     },
