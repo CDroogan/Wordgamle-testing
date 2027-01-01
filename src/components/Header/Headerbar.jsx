@@ -139,11 +139,7 @@ const Headerbar = ({ locked = false }) => {
       document.removeEventListener('mousedown', handleOutsideClick);
     };
   }, [expanded]);
-const handleInviteFriends = () => shareInviteFriends({
-  userId,
-  firstName: userData.first_name,
-  lastName: userData.last_name,
-});
+const handleInviteFriends = () => shareInviteFriends({ userId });
 
   // The profile button is rendered in one of two spots depending on isDesktop
   // (see the two usages below) rather than duplicated, so it keeps a single

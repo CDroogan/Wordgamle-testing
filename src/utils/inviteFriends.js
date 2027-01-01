@@ -1,3 +1,5 @@
+import Axios from 'axios';
+
 // Shares a block of text via the OS share sheet on mobile devices, or
 // copies it to the clipboard on Desktop. Desktop skips navigator.share()
 // entirely even when the browser supports it, because Windows' native
@@ -28,9 +30,30 @@ export async function shareText(message, title = 'Join WordGAMLE!') {
 // Shared "Invite Friends" (site-only, no group) share-sheet logic used by
 // both the Home page's clickable link (Home.jsx) and the header menu's
 // button (Headerbar.jsx), so the two entry points can never drift apart.
-export async function shareInviteFriends({ userId, firstName, lastName }) {
+// Looks up the inviter's OWN current name/privacy status fresh (rather
+// than trusting whatever the caller already has on hand, which may be
+// stale) so a Gamler with Privacy Please on never has their full name
+// embedded in a message they send out, even though it's their own name
+// they'd be sharing by choice - the setting means "never shown", full stop.
+export async function shareInviteFriends({ userId }) {
     const frontendURL = window.location.origin;
-    const fullName = firstName && lastName ? `${firstName} ${lastName}` : 'A friend';
+    const baseURL = import.meta.env.VITE_BASE_URL;
+    let fullName = 'A friend';
+    if (userId) {
+        try {
+            const res = await Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: userId } });
+            if (res.data.success) {
+                const { username, first_name, last_name, hide_full_name } = res.data.user;
+                if (hide_full_name) {
+                    fullName = username || 'A friend';
+                } else if (first_name && last_name) {
+                    fullName = `${first_name} ${last_name}`;
+                }
+            }
+        } catch (e) {
+            // Falls back to "A friend" - never worth blocking the invite over.
+        }
+    }
     const registerUrl = userId
         ? `${frontendURL}/register?invited_by=${btoa(userId)}`
         : frontendURL;

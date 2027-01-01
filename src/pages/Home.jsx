@@ -134,11 +134,7 @@ function Home() {
 
     const parts = cleanText.split('[Invite Friends]');
 
-    const inviteFriends = () => shareInviteFriends({
-        userId,
-        firstName: userAuthData.firstname,
-        lastName: userAuthData.lastname,
-    });
+    const inviteFriends = () => shareInviteFriends({ userId });
         const today = new Date();
         const yesterday = new Date();
         yesterday.setDate(today.getDate() - 1);

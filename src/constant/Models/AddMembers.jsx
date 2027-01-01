@@ -20,9 +20,26 @@ const AddMembers = ({ showForm, handleFormClose, groupName, groupId, existingMem
   const userAuthData = JSON.parse(localStorage.getItem('auth')) || {};
   const loggedInUserId = String(userAuthData.id || "");
   const loggedInUsername = userAuthData.username || "";
-  const inviterFullName = userAuthData.firstname && userAuthData.lastname
-    ? `${userAuthData.firstname} ${userAuthData.lastname}`
-    : (loggedInUsername || 'A friend');
+  // Looked up fresh rather than trusted from localStorage, same
+  // reasoning as shareInviteFriends in utils/inviteFriends.js - a
+  // Gamler with Privacy Please on should never have their full name
+  // embedded in a message they send out, even their own.
+  const [inviterFullName, setInviterFullName] = useState(loggedInUsername || 'A friend');
+  useEffect(() => {
+    if (!loggedInUserId) return;
+    Axios.get(`${baseURL}/user/get-user-by-id.php`, { params: { user_id: loggedInUserId } })
+      .then((res) => {
+        if (res.data.success) {
+          const { username, first_name, last_name, hide_full_name } = res.data.user;
+          if (hide_full_name) {
+            setInviterFullName(username || 'A friend');
+          } else if (first_name && last_name) {
+            setInviterFullName(`${first_name} ${last_name}`);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [loggedInUserId, baseURL]);
 
   useEffect(() => {
     const fetchGroups = async () => {
