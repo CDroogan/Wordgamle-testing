@@ -59,6 +59,16 @@ function UsersList() {
       sortable: true,
     },
     {
+      name: 'Push Notifications',
+      cell: row => (
+        <span className={`badge ${row.push_enabled ? 'bg-success' : 'bg-light text-dark border'}`}>
+          {row.push_enabled ? 'Enabled' : 'Not Enabled'}
+        </span>
+      ),
+      sortable: true,
+      selector: row => (row.push_enabled ? 1 : 0),
+    },
+    {
       name: 'Registered',
       selector: row => row.createdAt,
       // createdAt is stored as a true UTC instant (signup sends

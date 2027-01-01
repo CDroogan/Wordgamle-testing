@@ -85,10 +85,17 @@ function DailyActivity() {
               <div className="fw-bold">{player.username}</div>
               <div className="text-muted" style={{ fontSize: '0.85rem' }}>{player.useremail}</div>
             </div>
-            <div>
-              {player.games.map((g) => (
-                <span key={g} className="badge bg-secondary ms-1">{GAME_LABELS[g] || g}</span>
-              ))}
+            <div className="text-end">
+              <div>
+                {player.games.map((g) => (
+                  <span key={g} className="badge bg-secondary ms-1">{GAME_LABELS[g] || g}</span>
+                ))}
+              </div>
+              <div className="mt-1">
+                <span className={`badge ${player.push_enabled ? 'bg-success' : 'bg-light text-dark border'}`}>
+                  {player.push_enabled ? 'Push Enabled' : 'Push Not Enabled'}
+                </span>
+              </div>
             </div>
           </div>
         ))
