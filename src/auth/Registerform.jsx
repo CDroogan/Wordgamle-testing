@@ -362,7 +362,7 @@ function Registerform() {
                                         className="rounded-circle"
                                         style={{ objectFit: 'cover' }}
                                     />
-                                    {' '}({inviter.first_name} {inviter.last_name}) invited you to create an account on WordGAMLE.
+                                    {!inviter.hide_full_name && <>{' '}({inviter.first_name} {inviter.last_name})</>} invited you to create an account on WordGAMLE.
                                 </p>
                                 <p className="fw-bold mb-4">Sign up here and Get Your GAMLE on!</p>
                             </div>
