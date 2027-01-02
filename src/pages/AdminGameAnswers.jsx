@@ -796,7 +796,7 @@ function AdminGameAnswers() {
     } else if (!answer.trim()) {
       toast.error('Please enter the answer.');
       return;
-    } else if (!isFiveLetterWord(answer)) {
+    } else if (game === 'wordle' && !isFiveLetterWord(answer)) {
       toast.error('Wordle answers must be exactly 5 letters.');
       return;
     }

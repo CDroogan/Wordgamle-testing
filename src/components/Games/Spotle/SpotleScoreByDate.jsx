@@ -64,7 +64,19 @@ function SpotleScoreByDate() {
             .then((response) => {
                 const firstDate = response.data?.statistics?.firstPlayedDate;
                 if (firstDate) {
-                    setFirstPlayedDate(moment(firstDate, 'YYYY-MM-DD').toDate());
+                    const firstDateObj = moment(firstDate, 'YYYY-MM-DD').toDate();
+                    setFirstPlayedDate(firstDateObj);
+                    // The default "yesterday" (or a persisted date from an
+                    // earlier visit) can land before this Gamler's very
+                    // first Spotle entry - e.g. on day one, when "yesterday"
+                    // necessarily precedes the only day that's ever existed
+                    // for them. Snap forward to the real start date instead
+                    // of showing a "No Play" result for a day before they
+                    // could possibly have played.
+                    if (dayjs(initialDate).isBefore(dayjs(firstDateObj), 'day')) {
+                        setStartDate(firstDateObj);
+                        fetchDataByDate(formatDateForBackend(firstDateObj));
+                    }
                 }
             })
             .catch(() => {

@@ -180,8 +180,11 @@ function GameLayout() {
         <Row className="justify-content-center align-items-center">
           <Col sm={6} className="border p-3 shadow rounded text-center">
             <h5 className="shadow p-2 bg-body rounded mb-3">Spotle</h5>
-            <Button className="spotle-btn px-5" onClick={() => window.open('https://spotle.io/', '_blank')}>
+            <Button className="spotle-btn px-5 me-2" onClick={() => window.open('https://spotle.io/', '_blank')}>
               Play
+            </Button>
+            <Button className="spotle-btn px-5" onClick={() => navigate('/spotlestats')}>
+              Stats
             </Button>
           </Col>
         </Row>
