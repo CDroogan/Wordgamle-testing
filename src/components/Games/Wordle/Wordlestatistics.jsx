@@ -106,8 +106,8 @@ function Wordlestatistics({ statschart }) {
                     {oneHitAward > 0 && (
                         <ul className="justify-content-center">
                             <li style={{ cursor: 'pointer' }} onClick={() => setShowOneHitDates(true)}>
-                                <div className='value'>{oneHitAward}</div>
-                                <div className='bottom-text'>One Hit Wordler Award</div>
+                                <div className='value' style={{ color: '#0d6efd' }}>{oneHitAward}</div>
+                                <div className='bottom-text' style={{ color: '#0d6efd' }}>One Hit Wordler Award</div>
                             </li>
                         </ul>
                     )}

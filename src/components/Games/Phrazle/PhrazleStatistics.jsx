@@ -107,16 +107,16 @@ function phrazleStatistics({statschart}) {
 
                     <ul className="justify-content-center">
                         <li style={{ cursor: 'pointer' }} onClick={() => setShowDeucesDates(true)}>
-                            <div className='value'>{deucesAward}</div>
-                            <div className='bottom-text'>Deuces Awards</div>
+                            <div className='value' style={{ color: '#0d6efd' }}>{deucesAward}</div>
+                            <div className='bottom-text' style={{ color: '#0d6efd' }}>Deuces Awards</div>
                         </li>
                         {/* Only shown once a Gamler has at least one
                             hole-in-one in their history - a "0" here would
                             read as a taunt, not an achievement. */}
                         {oneHitAward > 0 && (
                             <li style={{ cursor: 'pointer' }} onClick={() => setShowOneHitDates(true)}>
-                                <div className='value'>{oneHitAward}</div>
-                                <div className='bottom-text'>One Hit Phrazler Award</div>
+                                <div className='value' style={{ color: '#0d6efd' }}>{oneHitAward}</div>
+                                <div className='bottom-text' style={{ color: '#0d6efd' }}>One Hit Phrazler Award</div>
                             </li>
                         )}
                     </ul>
