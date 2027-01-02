@@ -10,6 +10,7 @@ import PhrazlePlayService from '../../components/Games/Phrazle/PhrazlePlayServic
 import Phrazlegame from '../../components/Games/Phrazle/Phrazlegame';
 import QuordlePlayService from '../../components/Games/Quordle/QuordlePlayService';
 import OctordlePlayService from '../../components/Games/Octordle/OctordlePlayService';
+import SpotlePlayService from '../../components/Games/Spotle/SpotlePlayService';
 import MemberAvatar from '../../components/MemberAvatar';
 
 function GroupLeaderboardScores({ setLatestJoinDate, setSelectedMember, setShowProfile }) {
@@ -211,6 +212,7 @@ function GroupLeaderboardScores({ setLatestJoinDate, setSelectedMember, setShowP
                cleanedName === "phrazle" ? 8 :
                cleanedName === "quordle" ? 35 :
                cleanedName === "octordle" ? 113 :
+               cleanedName === "spotle" ? 10 :
                1; // Default to 1 if unknown
     };
 
@@ -244,6 +246,9 @@ function GroupLeaderboardScores({ setLatestJoinDate, setSelectedMember, setShowP
                 else if (game === "octordle") {
                     scoreData = response.data?.octordlescore || [];
                 }
+                else if (game === "spotle") {
+                    scoreData = response.data?.spotlescore || [];
+                }
 
                 setDayResults(scoreData);
                 setShowModal(true);
@@ -276,7 +281,8 @@ const noDataMessage = {
   connections: "Gamle Score 4",
   phrazle: "Gamle Score 7",
   quordle: "Gamle Score 35",
-  octordle: "Gamle Score 113"
+  octordle: "Gamle Score 113",
+  spotle: "Gamle Score 11"
 }[game] || "No data available.";
    
 const today = new Date();
@@ -606,6 +612,8 @@ const getPeriod = (createdat) => {
                                                 <QuordlePlayService groupId={id} gameName={game} userId={userId}/>
                                             ) : game === 'octordle' ? (
                                                 <OctordlePlayService groupId={id} gameName={game} userId={userId}/>
+                                            ) : game === 'spotle' ? (
+                                                <SpotlePlayService groupId={id} gameName={game} userId={userId}/>
                                             ) : null
                                             )}
                                         </div>
@@ -689,6 +697,8 @@ const getPeriod = (createdat) => {
                                                         ? 7
                                                         : game === "connections"
                                                         ? 4
+                                                        : game === "spotle"
+                                                        ? 11
                                                         : 0;
 
                                                     const allLost = highestScore === maxAttempts;
@@ -1061,6 +1071,37 @@ const getPeriod = (createdat) => {
                                 {octordleScore}
                             </pre>
                             </>
+                        </div>
+                    );
+                    }
+                    else if (game === 'spotle') {
+                    const rawScore = item.spotlescore || "";
+                    const cleanedScore = rawScore
+                        .split("\n")
+                        .map(l => l.trim())
+                        .find(l => l.startsWith("Spotle.io")) || "";
+
+                    const spotleScore = rawScore
+                        .split("\n")
+                        .map(l => l.trim())
+                        .filter(l => l && /^[⬜🟩🟨]+$/u.test(l))
+                        .join("\n");
+                    const createDate = item.createdat;
+                    const date = new Date(createDate);
+                    const todayDate = date.toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric',
+                                    });
+                    const gamleScore = item.gamlescore;
+                    return (
+                        <div key={index}>
+                            <h5 className='text-center'>Gamle Score: {gamleScore}</h5>
+                            <div className={`wordle-score-board-text my-3 fs-5 text-center`}>{cleanedScore}</div>
+                            <div className='today text-center fs-6 my-2 fw-bold'>{todayDate}</div>
+                            <pre className='text-center'>
+                                {spotleScore}
+                            </pre>
                         </div>
                     );
                     }

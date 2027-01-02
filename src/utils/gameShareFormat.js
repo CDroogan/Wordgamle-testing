@@ -75,3 +75,13 @@ export function formatOctordleHeader(raw) {
     const p = parseOctordleShare(raw);
     return p ? `Daily Octordle #${formatNumber(p.number, false)}` : null;
 }
+
+export function parseSpotleShare(raw) {
+    const m = stripCommas(raw).match(/Spotle\.io\s*#\s*(\d+)/);
+    if (!m) return null;
+    return { number: parseInt(m[1], 10) };
+}
+export function formatSpotleHeader(raw) {
+    const p = parseSpotleShare(raw);
+    return p ? `Spotle.io #${formatNumber(p.number, false)}` : null;
+}

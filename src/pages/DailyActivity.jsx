@@ -9,6 +9,7 @@ const GAME_LABELS = {
   'phrazle-pm': 'Phrazle PM',
   quordle: 'Quordle',
   octordle: 'Octordle',
+  spotle: 'Spotle',
 };
 
 function todayLocal() {

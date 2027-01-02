@@ -302,7 +302,7 @@ function GroupInfo() {
                         {/* Selected Games */}
                         <Col xs={4}  md={3} lg={3}  className="text-start px-1">
                             <ul style={{ listStyleType: 'none', padding: 0, marginBottom: 0, fontSize: '0.85rem' }}>
-                            {["Wordle", "Connections", "Phrazle", "Quordle", "Octordle"].map((game) => (
+                            {["Wordle", "Connections", "Phrazle", "Quordle", "Octordle", "Spotle"].map((game) => (
                                 <li key={game}>
                                 <span style={{ whiteSpace: 'nowrap' }}>
                                     {game}: {member.selected_games.includes(game) ? <FaCheck /> : <IoClose />}

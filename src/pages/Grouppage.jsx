@@ -12,7 +12,7 @@ import dayjs from 'dayjs';
 
 // Canonical display order for game leaderboard buttons - matches
 // GroupStats.jsx's own ordering, so this page reads the same way.
-const GAME_ORDER = ["wordle", "connections", "phrazle", "quordle", "octordle"];
+const GAME_ORDER = ["wordle", "connections", "phrazle", "quordle", "octordle", "spotle"];
 const sortByGameOrder = (games) =>
     [...games].sort((a, b) => GAME_ORDER.indexOf(a.toLowerCase()) - GAME_ORDER.indexOf(b.toLowerCase()));
 

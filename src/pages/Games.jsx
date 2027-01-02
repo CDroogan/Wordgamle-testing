@@ -27,6 +27,9 @@ function Games() {
                     <Col className="text-center py-1 " md={4} s={12}>
                         <Button className="btn-lg w-100" onClick={() => handleNavigation('octordle')}>Octordle</Button>
                     </Col>
+                    <Col className="text-center py-1 " md={4} s={12}>
+                        <Button className="btn-lg w-100" onClick={() => handleNavigation('spotle')}>Spotle</Button>
+                    </Col>
                 </Row>
             </Col>
         </Row>

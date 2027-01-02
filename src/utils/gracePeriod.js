@@ -9,6 +9,8 @@
 // decides how to file it) can never disagree about what "today's number"
 // or "the previous number" actually is.
 
+import moment from 'moment-timezone';
+
 export const GRACE_PERIOD_MS = 3 * 60 * 60 * 1000; // 3 hours
 
 // A pasted share's game number is sometimes written with a thousands
@@ -90,6 +92,34 @@ export function isDailyGraceActive(now = new Date()) {
 // correct date.
 export function getPreviousDailyPeriodEnd(now = new Date()) {
   return new Date(startOfToday(now).getTime() - 1000);
+}
+
+// --- Grace period math: Spotle (once-daily, anchored to Eastern
+// midnight for every Gamler regardless of their own timezone - unlike
+// every other game, whose day boundary is each Gamler's own local
+// midnight). moment-timezone (already a project dependency) handles the
+// EST/EDT switch correctly; hand-rolled UTC-offset math would have to
+// duplicate that itself. NOTE: unlike the other once-daily games, there
+// is no getSpotleGameNumber()/epoch formula to cross-check a pasted
+// result's game number against "today's expected number" (Spotle's own
+// launch date isn't known) - so a Spotle grace-period submission is
+// filed under the previous Eastern day purely by timing (within 3 hours
+// of Eastern midnight), with no way to also confirm the pasted number
+// actually belongs to that previous day the way Wordle/Quordle/Octordle
+// can. This mainly affects a Gamler several hours ahead of Eastern
+// time (most of Europe/Asia/Australia) who plays a genuinely fresh
+// puzzle within the first 3 hours after Eastern midnight - their result
+// would still get filed under the previous Eastern day.
+function startOfTodayEastern(now) {
+  return moment(now).tz('America/New_York').startOf('day').toDate();
+}
+
+export function isSpotleGraceActive(now = new Date()) {
+  return (now.getTime() - startOfTodayEastern(now).getTime()) < GRACE_PERIOD_MS;
+}
+
+export function getPreviousSpotleDayEnd(now = new Date()) {
+  return new Date(startOfTodayEastern(now).getTime() - 1000);
 }
 
 // --- Grace period math: Phrazle (twice-daily AM/PM) ---
@@ -208,6 +238,7 @@ export const GAME_DISPLAY_NAMES = {
   phrazle: 'Phrazle',
   quordle: 'Quordle',
   octordle: 'Octordle',
+  spotle: 'Spotle',
 };
 
 // The same external site each game's own "Play" button sends a Gamler
@@ -220,6 +251,7 @@ export const GAME_PLAY_URLS = {
   phrazle: 'https://solitaired.com/phrazle',
   quordle: 'https://www.merriam-webster.com/games/quordle/#/classic',
   octordle: 'https://www.merriam-webster.com/games/octordle/daily',
+  spotle: 'https://spotle.io/',
 };
 
 function formatLongDate(date) {

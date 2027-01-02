@@ -113,6 +113,9 @@ function MessageLeaderboard({ latestJoinDate, setSelectedMember, setShowProfile,
                 else if (gameName === "octordle") {
                     scoreData = response.data?.octordlescore || [];
                 }
+                else if (gameName === "spotle") {
+                    scoreData = response.data?.spotlescore || [];
+                }
 
                 setDayResults(scoreData);
                 setShowModal(true);
@@ -235,6 +238,7 @@ function MessageLeaderboard({ latestJoinDate, setSelectedMember, setShowProfile,
             cleanedName === "phrazle" ? 8 :
             cleanedName === "quordle" ? 35 :
             cleanedName === "octordle" ? 113 :
+            cleanedName === "spotle" ? 10 :
             1; // Default to 1 if unknown
     };
 
@@ -271,7 +275,8 @@ function MessageLeaderboard({ latestJoinDate, setSelectedMember, setShowProfile,
     connections: "Gamle Score 4",
     phrazle: "Gamle Score 7",
     quordle: "Gamle Score 35",
-    octordle: "Gamle Score 113"
+    octordle: "Gamle Score 113",
+    spotle: "Gamle Score 11"
     }[gameName] || "No data available.";
 
     
@@ -589,7 +594,8 @@ function MessageLeaderboard({ latestJoinDate, setSelectedMember, setShowProfile,
                                     (data.gamename === "connections" && minScore === 4) ||
                                     (data.gamename === "wordle" && minScore === 7) ||
                                     (data.gamename === "quordle" && minScore === 35) ||
-                                    (data.gamename === "octordle" && minScore === 113);
+                                    (data.gamename === "octordle" && minScore === 113) ||
+                                    (data.gamename === "spotle" && minScore === 11);
 
                                     const worldCupScore = allLost ? 0 : (isSingleWinner ? 3 : isSharedWinner ? 1 : 0);
                                     // const pesceScore = allLost ? 0 : (isSingleWinner || isSharedWinner ? 1 : 0);
@@ -848,6 +854,30 @@ function MessageLeaderboard({ latestJoinDate, setSelectedMember, setShowProfile,
                                 <div className='today text-center fs-6 my-2 fw-bold'>{todayDate}</div>
                                 <pre className='text-center'>
                                     {octordleScore}
+                                </pre>
+                            </div>
+                        );
+                        }
+                        else if (gameName === 'spotle') {
+                        const rawScore = item.spotlescore || "";
+                        const cleanedScore = rawScore
+                            .split("\n")
+                            .map(l => l.trim())
+                            .find(l => l.startsWith("Spotle.io")) || "";
+
+                        const spotleScore = rawScore
+                            .split("\n")
+                            .map(l => l.trim())
+                            .filter(l => l && /^[⬜🟩🟨]+$/u.test(l))
+                            .join("\n");
+                        const gamleScore = item.gamlescore;
+                        return (
+                            <div key={index}>
+                                <h5 className='text-center'>Gamle Score: {gamleScore}</h5>
+                                <div className={`wordle-score-board-text my-3 fs-5 text-center`}>{cleanedScore}</div>
+                                <div className='today text-center fs-6 my-2 fw-bold'>{todayDate}</div>
+                                <pre className='text-center'>
+                                    {spotleScore}
                                 </pre>
                             </div>
                         );

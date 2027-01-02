@@ -1,7 +1,7 @@
 import React from 'react';
 import { Modal, Button, Form } from 'react-bootstrap';
 
-const GAMES = ["Wordle", "Connections", "Phrazle", "Quordle", "Octordle"];
+const GAMES = ["Wordle", "Connections", "Phrazle", "Quordle", "Octordle", "Spotle"];
 
 // Shared "Select Leaderboard Games" popup step for any group-related
 // wizard (creating a group, accepting an invitation, ...) - a wizard-only

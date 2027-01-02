@@ -252,6 +252,7 @@ function Home() {
                                             <Button className="phrazle-btn game-select-btn" onClick={() => handleNavigation('phrazle')}>Phrazle</Button>
                                             <Button className="quordle-btn game-select-btn" onClick={() => handleNavigation('quordle')}>Quordle</Button>
                                             <Button className="octordle-btn game-select-btn" onClick={() => handleNavigation('octordle')}>Octordle</Button>
+                                            <Button className="spotle-btn game-select-btn" onClick={() => handleNavigation('spotle')}>Spotle</Button>
                                         </div>
                                         <p className="mt-2 mb-0 fw-bold">With more games to come!</p>
                                     </div>
@@ -358,6 +359,7 @@ function Home() {
                                         <Button className="phrazle-btn game-select-btn" onClick={() => handleNavigation('phrazle')}>Phrazle</Button>
                                         <Button className="quordle-btn game-select-btn" onClick={() => handleNavigation('quordle')}>Quordle</Button>
                                         <Button className="octordle-btn game-select-btn" onClick={() => handleNavigation('octordle')}>Octordle</Button>
+                                        <Button className="spotle-btn game-select-btn" onClick={() => handleNavigation('spotle')}>Spotle</Button>
                                     </div>
 
                                     <h5 className="text-center fw-bold mt-4">Ready to compete?</h5>

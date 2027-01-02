@@ -255,6 +255,9 @@ function GroupScoreByDate({ latestJoinDate, setSelectedMember, setShowProfile, m
                 else if (game === "octordle") {
                     scoreData = response.data?.octordlescore || [];
                 }
+                else if (game === "spotle") {
+                    scoreData = response.data?.spotlescore || [];
+                }
 
                 setDayResults(scoreData);
                 setShowModal(true);
@@ -555,6 +558,7 @@ useEffect(() => {
             cleanedName === "phrazle" ? 8 :
             cleanedName === "quordle" ? 35 :
             cleanedName === "octordle" ? 113 :
+            cleanedName === "spotle" ? 10 :
             1; // Default to 1 if unknown
     };
 
@@ -576,6 +580,11 @@ useEffect(() => {
     maxSelectableDate = isAfternoon
         ? new Date() // allow today, local time
         : new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1); // yesterday local midnight
+    } else if (game === "spotle") {
+    // Eastern-anchored, not local midnight - Spotle's own day boundary is
+    // midnight Eastern for every Gamler regardless of their own timezone
+    // (see games/spotle/create-score.php), unlike every other game here.
+    maxSelectableDate = moment().tz('America/New_York').subtract(1, 'day').endOf('day').toDate();
     } else {
     // For other games, only allow up to yesterday local midnight
     maxSelectableDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
@@ -608,7 +617,8 @@ useEffect(() => {
     connections: "Gamle Score 4",
     phrazle: "Gamle Score 7",
     quordle: "Gamle Score 35",
-    octordle: "Gamle Score 113"
+    octordle: "Gamle Score 113",
+    spotle: "Gamle Score 11"
     }[game] || "No data available.";
 
     
@@ -973,7 +983,8 @@ useEffect(() => {
                                     (data.gamename === "connections" && minScore === 4) ||
                                     (data.gamename === "wordle" && minScore === 7) ||
                                     (data.gamename === "quordle" && minScore === 35) ||
-                                    (data.gamename === "octordle" && minScore === 113);
+                                    (data.gamename === "octordle" && minScore === 113) ||
+                                    (data.gamename === "spotle" && minScore === 11);
 
                                     const worldCupScore = allLost ? 0 : (isSheriff(data.username) ? 3 : isSheriff(data.username) ? 1 : 0);
                                     // const pesceScore = allLost ? 0 : (isSingleWinner || isSharedWinner ? 1 : 0);
@@ -1580,6 +1591,30 @@ useEffect(() => {
                                 <div className='today text-center fs-6 my-2 fw-bold'>{todayDate}</div>
                                 <pre className='text-center'>
                                     {octordleScore}
+                                </pre>
+                            </div>
+                        );
+                        }
+                        else if (game === 'spotle') {
+                        const rawScore = item.spotlescore || "";
+                        const cleanedScore = rawScore
+                            .split("\n")
+                            .map(l => l.trim())
+                            .find(l => l.startsWith("Spotle.io")) || "";
+
+                        const spotleScore = rawScore
+                            .split("\n")
+                            .map(l => l.trim())
+                            .filter(l => l && /^[⬜🟩🟨]+$/u.test(l))
+                            .join("\n");
+                        const gamleScore = item.gamlescore;
+                        return (
+                            <div key={index}>
+                                <h5 className='text-center'>Gamle Score: {gamleScore}</h5>
+                                <div className={`wordle-score-board-text my-3 fs-5 text-center`}>{cleanedScore}</div>
+                                <div className='today text-center fs-6 my-2 fw-bold'>{todayDate}</div>
+                                <pre className='text-center'>
+                                    {spotleScore}
                                 </pre>
                             </div>
                         );

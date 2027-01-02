@@ -20,6 +20,7 @@ const GamesPage = () => {
         <Button className="phrazle-btn games-page-btn" onClick={() => handleNavigation('phrazle')}>Phrazle</Button>
         <Button className="quordle-btn games-page-btn" onClick={() => handleNavigation('quordle')}>Quordle</Button>
         <Button className="octordle-btn games-page-btn" onClick={() => handleNavigation('octordle')}>Octordle</Button>
+        <Button className="spotle-btn games-page-btn" onClick={() => handleNavigation('spotle')}>Spotle</Button>
       </div>
     </Container>
   );

@@ -11,7 +11,7 @@ import dayjs from "dayjs";
 // order game buttons themselves appear in everywhere else in the app -
 // otherwise buttons list in whatever order each member happened to check
 // the boxes in, which varies per group/member.
-const GAME_ORDER = ["wordle", "connections", "phrazle", "quordle", "octordle"];
+const GAME_ORDER = ["wordle", "connections", "phrazle", "quordle", "octordle", "spotle"];
 const sortByGameOrder = (games) =>
   [...games].sort((a, b) => GAME_ORDER.indexOf(a.toLowerCase()) - GAME_ORDER.indexOf(b.toLowerCase()));
 
