@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import SpotleScoreModal from './Modals/SpotleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { isSpotleGraceActive, getPreviousSpotleDayEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { isSpotleGraceActive, getPreviousSpotleDayEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, getSpotleGameNumber, textHasGameNumber } from '../../../utils/gracePeriod';
 import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
 import { checkMigrationSoftAsk } from '../../../utils/pushNotifications';
 import moment from 'moment-timezone';
@@ -115,15 +115,19 @@ function SpotlePlayService({ updateStatsChart }) {
     const nowEastern = moment().tz('America/New_York');
     const adjustedCreatedAt = nowEastern.format('YYYY-MM-DDTHH:mm:ss.SSS');
 
-    // Grace period: filed under the PREVIOUS Eastern day if we're within
-    // 3 hours of Eastern midnight. Unlike every other game, there's no
-    // pasted-number cross-check available here (no epoch formula - see
-    // gracePeriod.js), so this is time-only: it can't distinguish "played
-    // late, pasting just after rollover" from "played a genuinely fresh
-    // puzzle within the first 3 hours of the new Eastern day" (mainly
-    // affects Gamlers several hours ahead of Eastern time).
+    // Grace period: filed under the PREVIOUS Eastern day only if we're
+    // within 3 hours of Eastern midnight AND the pasted text is actually
+    // yesterday's number, not today's - gracePeriod.js gained a real
+    // epoch formula for Spotle (getSpotleGameNumber) since this was
+    // first written, so this no longer has to be time-only. A time-only
+    // check misfiled every paste made in that window under yesterday
+    // regardless of which puzzle it was actually for, wrongly rejecting
+    // a genuinely new day's result as "already submitted."
     const now = new Date();
-    const isGracePeriodResult = isSpotleGraceActive(now);
+    const todaysGameNumber = getSpotleGameNumber(now);
+    const isGracePeriodResult = isSpotleGraceActive(now) &&
+        !textHasGameNumber(score, todaysGameNumber) &&
+        textHasGameNumber(score, todaysGameNumber - 1);
     const finalCreatedAt = isGracePeriodResult
         ? formatLocalDateTime(getPreviousSpotleDayEnd(now))
         : adjustedCreatedAt;

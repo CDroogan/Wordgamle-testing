@@ -6,7 +6,7 @@ import { toast } from 'react-toastify';
 import LoginModal from './Modals/LoginModal';
 import SpotleScoreModal from './Modals/SpotleScoreModal';
 import { isPastePending, markPastePending, clearPastePending } from '../../../utils/pendingPaste';
-import { isSpotleGraceActive, getPreviousSpotleDayEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump } from '../../../utils/gracePeriod';
+import { isSpotleGraceActive, getPreviousSpotleDayEnd, formatLocalDateTime, formatDateOnly, markGracePeriodJump, getSpotleGameNumber, textHasGameNumber } from '../../../utils/gracePeriod';
 import { usePushSoftAsk } from '../../../context/PushSoftAskContext';
 import { checkMigrationSoftAsk } from '../../../utils/pushNotifications';
 import moment from 'moment-timezone';
@@ -106,12 +106,17 @@ function GameLayout() {
     const nowEastern = moment().tz('America/New_York');
     const adjustedCreatedAt = nowEastern.format('YYYY-MM-DDTHH:mm:ss.SSS');
 
-    // Grace period: filed under the PREVIOUS Eastern day if we're within
-    // 3 hours of Eastern midnight - see SpotlePlayService.jsx's identical
-    // note on why this is time-only, unlike every other game's grace
-    // check.
+    // Grace period: filed under the PREVIOUS Eastern day only if we're
+    // within 3 hours of Eastern midnight AND the pasted text is actually
+    // yesterday's number, not today's - a time-only check (as this used
+    // to be) misfiled every paste made in that window under yesterday
+    // regardless of which puzzle it was actually for, wrongly rejecting
+    // a genuinely new day's result as "already submitted."
     const now = new Date();
-    const isGracePeriodResult = isSpotleGraceActive(now);
+    const todaysGameNumber = getSpotleGameNumber(now);
+    const isGracePeriodResult = isSpotleGraceActive(now) &&
+        !textHasGameNumber(score, todaysGameNumber) &&
+        textHasGameNumber(score, todaysGameNumber - 1);
     const finalCreatedAt = isGracePeriodResult
         ? formatLocalDateTime(getPreviousSpotleDayEnd(now))
         : adjustedCreatedAt;
