@@ -63,6 +63,22 @@ function GameLayout() {
     setShowForm(true);
   };
 
+  // "Play" needs to do everything "Enter Result" does (arm the form to
+  // reopen automatically on return), in addition to opening the external
+  // site - it was only doing the latter, so coming back from actually
+  // playing never landed on the paste form the way every other game's
+  // "Play" button does.
+  const handlePlayClick = (event) => {
+    event.preventDefault();
+    if (!loginUsername || !loginUserEmail) {
+      setShowLoginPrompt(true);
+      return;
+    }
+    window.open('https://spotle.io/', '_blank');
+    markPastePending('spotle_enter_result');
+    setShowForm(true);
+  };
+
   // Spotle's share text: a "Spotle.io #N" header, a blank line, a fixed
   // 6-icon category legend row (not a guess), then up to 10 rows of
   // colored squares (⬜🟩🟨). The first all-green row is the winning
@@ -192,7 +208,7 @@ function GameLayout() {
                 <Row>
                   <Col className="text-sm-end">
                     <div className="my-3">
-                      <Button className="spotle-btn px-5" onClick={() => window.open('https://spotle.io/', '_blank')}>
+                      <Button className="spotle-btn px-5" onClick={handlePlayClick}>
                         Play
                       </Button>
                     </div>
