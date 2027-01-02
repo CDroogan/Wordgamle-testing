@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import Axios from 'axios';
 import { ProgressBar } from "react-bootstrap";
+import moment from 'moment';
+import AwardDatesModal from '../AwardDatesModal';
 
 
 function Wordlestatistics({ statschart }) {
@@ -18,6 +20,8 @@ function Wordlestatistics({ statschart }) {
     const [cumulativeAvgEntered, setCumulativeAvgEntered] = useState();
     const [cumulativeAvgInclNoPlay, setCumulativeAvgInclNoPlay] = useState();
     const [oneHitAward, setOneHitAward] = useState();
+    const [oneHitDates, setOneHitDates] = useState([]);
+    const [showOneHitDates, setShowOneHitDates] = useState(false);
 
     useEffect(() => {
         getStatsValue();
@@ -45,6 +49,7 @@ function Wordlestatistics({ statschart }) {
                 setCumulativeAvgEntered(statistics.cumulativeAvgEntered);
                 setCumulativeAvgInclNoPlay(statistics.cumulativeAvgInclNoPlay);
                 setOneHitAward(statistics.oneHitAward);
+                setOneHitDates(statistics.oneHitDates || []);
             })
             .catch((error) => {
                 console.error("Error fetching data: ", error);
@@ -100,12 +105,21 @@ function Wordlestatistics({ statschart }) {
                         not an achievement. */}
                     {oneHitAward > 0 && (
                         <ul className="justify-content-center">
-                            <li>
+                            <li style={{ cursor: 'pointer' }} onClick={() => setShowOneHitDates(true)}>
                                 <div className='value'>{oneHitAward}</div>
                                 <div className='bottom-text'>One Hit Wordler Award</div>
                             </li>
                         </ul>
                     )}
+
+                    <AwardDatesModal
+                        show={showOneHitDates}
+                        onHide={() => setShowOneHitDates(false)}
+                        title="One Hit Wordler Award"
+                        items={[...oneHitDates]
+                            .sort((a, b) => (a < b ? 1 : -1))
+                            .map((date) => moment(date, 'YYYY-MM-DD').format('MMMM D, YYYY'))}
+                    />
 
                     <div className="guess-distribution my-4">
                         <h2 className="text-uppercase">Distribution</h2>

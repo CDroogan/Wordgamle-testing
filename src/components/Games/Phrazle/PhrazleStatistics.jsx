@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import Axios from 'axios';
 import { ProgressBar } from "react-bootstrap";
+import moment from 'moment';
+import AwardDatesModal from '../AwardDatesModal';
 
 function phrazleStatistics({statschart}) {
     const baseURL = import.meta.env.VITE_BASE_URL;
@@ -18,6 +20,10 @@ function phrazleStatistics({statschart}) {
     const [cumulativeAvgInclNoPlay, setCumulativeAvgInclNoPlay] = useState();
     const [deucesAward, setDeucesAward] = useState();
     const [oneHitAward, setOneHitAward] = useState();
+    const [deucesDates, setDeucesDates] = useState([]);
+    const [oneHitDates, setOneHitDates] = useState([]);
+    const [showDeucesDates, setShowDeucesDates] = useState(false);
+    const [showOneHitDates, setShowOneHitDates] = useState(false);
 
     useEffect(() => {
         getStatsValue();
@@ -44,6 +50,8 @@ function phrazleStatistics({statschart}) {
                 setCumulativeAvgInclNoPlay(statistics.cumulativeAvgInclNoPlay);
                 setDeucesAward(statistics.deucesAward);
                 setOneHitAward(statistics.oneHitAward);
+                setDeucesDates(statistics.deucesDates || []);
+                setOneHitDates(statistics.oneHitDates || []);
             })
             .catch((error) => {
                 console.error("Error fetching data: ", error);
@@ -98,7 +106,7 @@ function phrazleStatistics({statschart}) {
                     </ul>
 
                     <ul className="justify-content-center">
-                        <li>
+                        <li style={{ cursor: 'pointer' }} onClick={() => setShowDeucesDates(true)}>
                             <div className='value'>{deucesAward}</div>
                             <div className='bottom-text'>Deuces Awards</div>
                         </li>
@@ -106,12 +114,29 @@ function phrazleStatistics({statschart}) {
                             hole-in-one in their history - a "0" here would
                             read as a taunt, not an achievement. */}
                         {oneHitAward > 0 && (
-                            <li>
+                            <li style={{ cursor: 'pointer' }} onClick={() => setShowOneHitDates(true)}>
                                 <div className='value'>{oneHitAward}</div>
                                 <div className='bottom-text'>One Hit Phrazler Award</div>
                             </li>
                         )}
                     </ul>
+
+                    <AwardDatesModal
+                        show={showDeucesDates}
+                        onHide={() => setShowDeucesDates(false)}
+                        title="Deuces Awards"
+                        items={[...deucesDates]
+                            .sort((a, b) => (a < b ? 1 : -1))
+                            .map((date) => moment(date, 'YYYY-MM-DD').format('MMMM D, YYYY'))}
+                    />
+                    <AwardDatesModal
+                        show={showOneHitDates}
+                        onHide={() => setShowOneHitDates(false)}
+                        title="One Hit Phrazler Award"
+                        items={[...oneHitDates]
+                            .sort((a, b) => (a.date === b.date ? (a.period < b.period ? 1 : -1) : (a.date < b.date ? 1 : -1)))
+                            .map((d) => `${moment(d.date, 'YYYY-MM-DD').format('MMMM D, YYYY')} (${d.period})`)}
+                    />
 
                     <div className="guess-distribution my-4">
                         <h2 className="text-uppercase">Distribution</h2>
