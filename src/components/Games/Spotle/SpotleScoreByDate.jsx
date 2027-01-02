@@ -6,7 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import moment from 'moment-timezone';
 import { FaArrowLeft, FaArrowRight } from "react-icons/fa";
 import dayjs from "dayjs";
-import { consumeGracePeriodJump, savePersistedGoToDate, getPersistedGoToDate } from '../../../utils/gracePeriod';
+import { consumeGracePeriodJump, savePersistedGoToDate, getPersistedGoToDate, isSpotleGraceExpired } from '../../../utils/gracePeriod';
 import { formatSpotleHeader } from '../../../utils/gameShareFormat';
 
 function SpotleScoreByDate() {
@@ -21,6 +21,11 @@ function SpotleScoreByDate() {
     // Eastern day, matching games/spotle/create-score.php's own bucketing.
     const [startDate, setStartDate] = useState(() => getPersistedGoToDate('spotle') || moment().tz('America/New_York').subtract(1, 'day').toDate());
     const [firstPlayedDate, setFirstPlayedDate] = useState(null);
+    // The real answer for the displayed date, once entered by the admin -
+    // same fetch/reveal-gating pattern as every other game's ScoreByDate,
+    // styled like Phrazle's plain-paragraph display (a person's name, not
+    // a word to tile out letter-by-letter the way Wordle's is).
+    const [answer, setAnswer] = useState(null);
     const containerRef = useRef(null);
 
     const formatDateForBackend = (date) => moment(date).format('YYYY-MM-DD');
@@ -68,7 +73,16 @@ function SpotleScoreByDate() {
             });
     }, []);
 
+    const fetchAnswerForDate = (dateOnly) => {
+        axios.get(`${baseURL}/games/get-answer.php`, { params: { game: 'spotle', date: dateOnly } })
+            .then((response) => {
+                setAnswer(response.data.status === 'success' ? response.data.answer : null);
+            })
+            .catch(() => setAnswer(null));
+    };
+
     const fetchDataByDate = (date) => {
+        fetchAnswerForDate(date);
         axios.get(`${baseURL}/games/spotle/get-score.php`, {
             params: { useremail: loginuserEmail, today: date }
         })
@@ -103,6 +117,11 @@ function SpotleScoreByDate() {
         if (!nextDate.isBefore(easternToday)) return;
         handleDateChange(nextDate.toDate());
     };
+
+    // No auto-submit "No Play" placeholder row exists for Spotle (unlike
+    // Wordle), so a missing row IS the only "didn't play" signal here.
+    const isNoPlay = statsChart.length === 0;
+    const canRevealAnswer = !isNoPlay || isSpotleGraceExpired(formatDateForBackend(startDate));
 
     const ExampleCustomInput = forwardRef(({ value, onClick }, ref) => {
         return (
@@ -179,6 +198,15 @@ function SpotleScoreByDate() {
                             <h6 className='text-center'>Gamle Score: 12</h6>
                             <p className='text-muted text-center'>No Play</p>
                         </div>
+                    )}
+
+                    {/* Shown once an answer has been entered for this date and
+                        either the Gamler played or the grace period has
+                        closed - same reveal rule as every other game,
+                        styled like Phrazle's plain-paragraph answer since
+                        Spotle's answer is a name, not a word to tile out. */}
+                    {answer && canRevealAnswer && (
+                        <p className='text-center fw-bold my-3' style={{ color: '#330072', fontSize: '1.3rem' }}>{answer}</p>
                     )}
 
                     {firstPlayedDate && (

@@ -1125,6 +1125,7 @@ function AdminGameAnswers() {
                 <option value="phrazle">Phrazle</option>
                 <option value="quordle">Quordle</option>
                 <option value="octordle">Octordle</option>
+                <option value="spotle">Spotle</option>
               </Form.Select>
             </Form.Group>
 
@@ -1308,8 +1309,12 @@ function AdminGameAnswers() {
                 <Form.Control
                   type="text"
                   value={answer}
-                  onChange={(e) => setAnswer(e.target.value.toUpperCase())}
-                  placeholder="e.g. PROVE"
+                  // Spotle's answer is a person's name, not a single
+                  // word to force-uppercase the way Wordle's is - every
+                  // other game hitting this default branch keeps the
+                  // existing uppercase behavior.
+                  onChange={(e) => setAnswer(game === 'spotle' ? e.target.value : e.target.value.toUpperCase())}
+                  placeholder={game === 'spotle' ? 'e.g. Charlie Puth' : 'e.g. PROVE'}
                 />
               </Form.Group>
             )}
